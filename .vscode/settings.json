@@ -1,0 +1,24 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}\\backend\\venv\\Scripts\\python.exe",
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}\\backend\\sghi",
+  "python.testing.pytestArgs": [
+    "-q"
+  ],
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}\\backend\\sghi"
+  ],
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/media": true
+  },
+  "editor.formatOnSave": false,
+  "terminal.integrated.cwd": "${workspaceFolder}"
+}

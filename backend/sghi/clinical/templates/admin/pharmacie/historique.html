@@ -1,0 +1,136 @@
+{% extends 'admin/base.html' %}
+{% load static %}
+
+{% block title %}Pharmacie - Historique des mouvements{% endblock %}
+
+{% block content %}
+<div data-aos="fade-up">
+    <div class="mb-8">
+        <h1 class="text-4xl font-bold gradient-text">Historique des mouvements</h1>
+        <p class="text-secondary mt-2">Traçabilité complète des entrées et sorties de stock</p>
+    </div>
+    
+    <!-- Onglets -->
+    <div class="border-b border-outline-variant mb-6">
+        <div class="flex gap-6">
+            <a href="{% url 'pharmacie_inventaire' %}" class="pb-3 px-2 text-secondary hover:text-primary">Inventaire</a>
+            <a href="{% url 'pharmacie_mouvement' %}" class="pb-3 px-2 text-secondary hover:text-primary">Mouvement</a>
+            <a href="{% url 'pharmacie_fournisseurs' %}" class="pb-3 px-2 text-secondary hover:text-primary">Fournisseurs</a>
+            <a href="{% url 'pharmacie_historique' %}" class="pb-3 px-2 text-primary border-b-2 border-primary font-semibold">Historique</a>
+        </div>
+    </div>
+    
+    <!-- Filtres -->
+    <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 mb-6">
+        <div class="flex flex-wrap gap-4 items-end">
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-xs text-secondary mb-1">Filtrer par produit</label>
+                <select id="filter-produit" class="w-full border border-outline-variant rounded-lg px-3 py-2 text-sm">
+                    <option value="">Tous les produits</option>
+                    {% for mouvement in mouvements %}
+                    <option value="{{ mouvement.produit.nom }}">{{ mouvement.produit.nom }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-xs text-secondary mb-1">Filtrer par type</label>
+                <select id="filter-type" class="w-full border border-outline-variant rounded-lg px-3 py-2 text-sm">
+                    <option value="">Tous les types</option>
+                    <option value="ENTREE">Entrée</option>
+                    <option value="SORTIE">Sortie</option>
+                    <option value="RETOUR">Retour</option>
+                    <option value="PERTE">Perte</option>
+                    <option value="AJUSTEMENT">Ajustement</option>
+                </select>
+            </div>
+            <button id="reset-filters" class="bg-gray-100 text-secondary px-4 py-2 rounded-lg text-sm hover:bg-gray-200">
+                Réinitialiser
+            </button>
+        </div>
+    </div>
+    
+    <!-- Tableau historique -->
+    <div class="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-surface-container-low">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-secondary">Date</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-secondary">Produit</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-secondary">Type</th>
+                        <th class="px-4 py-3 text-center text-xs font-semibold text-secondary">Quantité</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-secondary">Motif</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-secondary">Utilisateur</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant/30" id="historique-body">
+                    {% for mouvement in mouvements %}
+                    <tr class="hover:bg-surface-container-low transition">
+                        <td class="px-4 py-3 text-sm">{{ mouvement.created_at|date:"d/m/Y H:i" }}</td>
+                        <td class="px-4 py-3">
+                            <span class="font-medium">{{ mouvement.produit.nom }}</span>
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if mouvement.type_mouvement == 'ENTREE' %}
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs bg-green-100 text-green-700">📥 Entrée</span>
+                            {% elif mouvement.type_mouvement == 'SORTIE' %}
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs bg-red-100 text-red-700">📤 Sortie</span>
+                            {% elif mouvement.type_mouvement == 'RETOUR' %}
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs bg-orange-100 text-orange-700">↩️ Retour</span>
+                            {% elif mouvement.type_mouvement == 'PERTE' %}
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs bg-red-100 text-red-700">⚠️ Perte</span>
+                            {% else %}
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs bg-blue-100 text-blue-700">📊 Ajustement</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="font-bold {% if mouvement.type_mouvement == 'ENTREE' %}text-green-600{% else %}text-red-600{% endif %}">
+                                {{ mouvement.quantite }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-secondary max-w-xs truncate">{{ mouvement.motif|truncatechars:40 }}</td>
+                        <td class="px-4 py-3 text-sm text-secondary">{{ mouvement.utilisateur.username }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-secondary">Aucun mouvement enregistré</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Filtres dynamiques
+    const filterProduit = document.getElementById('filter-produit');
+    const filterType = document.getElementById('filter-type');
+    const resetBtn = document.getElementById('reset-filters');
+    const rows = document.querySelectorAll('#historique-body tr');
+    
+    function filterTable() {
+        const produitValue = filterProduit.value.toLowerCase();
+        const typeValue = filterType.value;
+        
+        rows.forEach(row => {
+            const produit = row.cells[1]?.textContent.toLowerCase() || '';
+            const type = row.cells[2]?.textContent || '';
+            
+            let show = true;
+            if (produitValue && !produit.includes(produitValue)) show = false;
+            if (typeValue && !type.includes(typeValue)) show = false;
+            
+            row.style.display = show ? '' : 'none';
+        });
+    }
+    
+    filterProduit.addEventListener('change', filterTable);
+    filterType.addEventListener('change', filterTable);
+    resetBtn.addEventListener('click', () => {
+        filterProduit.value = '';
+        filterType.value = '';
+        rows.forEach(row => row.style.display = '');
+    });
+</script>
+{% endblock %}

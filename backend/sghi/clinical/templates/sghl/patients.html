@@ -1,0 +1,56 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Patients — {{ site.nom_site }}{% endblock %}
+{% block page_title %}Registre des patients{% endblock %}
+{% block page_actions %}
+<a href="{% url 'manage:print_patients' %}" target="_blank" class="SGHI-btn SGHI-btn-print">
+  <span class="material-symbols-outlined">print</span> Imprimer le registre
+</a>
+<button type="button" onclick="document.getElementById('form-create').classList.toggle('hidden')" class="SGHI-btn SGHI-btn-primary">
+  <span class="material-symbols-outlined">person_add</span> Nouveau patient
+</button>
+{% endblock %}
+{% block content %}
+<div id="form-create" class="hidden no-print SGHI-card p-6 mb-6">
+  <h3 class="font-semibold mb-4">Enregistrement accueil</h3>
+  <form method="post" class="grid md:grid-cols-2 gap-4">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <input name="nom" placeholder="Nom *" required class="border border-border rounded-lg px-3 py-2 text-sm"/>
+    <input name="prenom" placeholder="Prénom *" required class="border border-border rounded-lg px-3 py-2 text-sm"/>
+    <input name="telephone" placeholder="Téléphone *" required class="border border-border rounded-lg px-3 py-2 text-sm"/>
+    <input name="email" type="email" placeholder="Email" class="border border-border rounded-lg px-3 py-2 text-sm"/>
+    <button type="submit" class="md:col-span-2 SGHI-btn SGHI-btn-primary justify-center">Enregistrer le dossier</button>
+  </form>
+</div>
+<div class="SGHI-card overflow-hidden print-area">
+  <table class="SGHI-table">
+    <thead><tr>
+      <th>Dossier</th><th>Identité</th><th>Inscription</th><th class="no-print">Actions</th>
+    </tr></thead>
+    <tbody>
+      {% for p in patients %}
+      <tr>
+        <td class="font-mono text-muted">#{{ p.id|stringformat:"05d" }}</td>
+        <td>
+          <form method="post" class="no-print grid grid-cols-2 gap-2 max-w-lg">{% csrf_token %}
+            <input type="hidden" name="action" value="update"/><input type="hidden" name="id" value="{{ p.id }}"/>
+            <input name="nom" value="{{ p.nom }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+            <input name="prenom" value="{{ p.prenom }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+            <input name="telephone" value="{{ p.telephone }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+            <input name="email" value="{{ p.email|default:'' }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+            <button type="submit" class="col-span-2 text-left text-xs text-accent font-semibold">Enregistrer</button>
+          </form>
+          <span class="hidden print:inline">{{ p.nom }} {{ p.prenom }} — {{ p.telephone }}</span>
+        </td>
+        <td class="text-muted text-sm">{{ p.created_at|date:"d/m/Y" }}</td>
+        <td class="no-print">
+          <form method="post" onsubmit="return confirm('Supprimer ce dossier ?')">{% csrf_token %}
+            <input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ p.id }}"/>
+            <button class="text-error text-xs">Supprimer</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="4" class="text-center py-10 text-muted">Aucun patient</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

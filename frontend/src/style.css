@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── SGHI CHU — design tokens ── */
+:root {
+  --sghi-ink: #0f1f1c;
+  --sghi-ink-muted: #4a5f5a;
+  --sghi-teal: #0d5c52;
+  --sghi-teal-light: #14a892;
+  --sghi-teal-soft: #e6f5f2;
+  --sghi-sage: #7a9e8e;
+  --sghi-cream: #faf8f4;
+  --sghi-sand: #f0ebe3;
+  --sghi-border: #e2dcd2;
+  --sghi-copper: #c4784a;
+  --sghi-copper-soft: #fdf3eb;
+  --sghi-white: #ffffff;
+  --sghi-radius: 1rem;
+  --sghi-radius-lg: 1.25rem;
+  --sghi-shadow: 0 1px 3px rgba(15, 31, 28, 0.06), 0 8px 24px rgba(15, 31, 28, 0.04);
+  --sghi-shadow-lg: 0 4px 6px rgba(15, 31, 28, 0.04), 0 20px 48px rgba(15, 31, 28, 0.08);
+  --font-display: 'Instrument Sans', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+}
+
+/* ── MODE SOMBRE ── */
+.dark {
+  --sghi-ink: #e8edec;
+  --sghi-ink-muted: #a8b5b0;
+  --sghi-cream: #0f1a17;
+  --sghi-sand: #1a2a25;
+  --sghi-border: #2a3f38;
+  --sghi-white: #1a2a25;
+  --sghi-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.2);
+  --sghi-shadow-lg: 0 4px 6px rgba(0, 0, 0, 0.3), 0 20px 48px rgba(0, 0, 0, 0.3);
+}
+
+.dark .sghi-card {
+  background: #1a2a25;
+  border-color: #2a3f38;
+}
+
+.dark .sghi-card-hover:hover {
+  border-color: #0d5c52;
+}
+
+.dark .glass-card {
+  background: rgba(26, 42, 37, 0.95);
+  border-color: rgba(42, 63, 56, 0.5);
+}
+
+.dark .material-symbols-outlined {
+  color: #e8edec;
+}
+
+.dark .sghi-btn-ghost {
+  color: #14a892;
+  border-color: #2a3f38;
+}
+
+.dark .sghi-btn-ghost:hover {
+  background: #1a2a25;
+  border-color: #0d5c52;
+}
+
+.dark .sghi-input {
+  background: #1a2a25;
+  border-color: #2a3f38;
+  color: #e8edec;
+}
+
+.dark .sghi-input:focus {
+  border-color: #14a892;
+  box-shadow: 0 0 0 3px rgba(20, 168, 146, 0.2);
+}
+
+.dark .sghi-page-title {
+  color: #e8edec;
+}
+
+.dark .sghi-page-subtitle {
+  color: #a8b5b0;
+}
+
+.dark .bg-slate-50 {
+  background-color: #1a2a25;
+}
+
+.dark .border-slate-200 {
+  border-color: #2a3f38;
+}
+
+.dark .text-slate-500,
+.dark .text-slate-600,
+.dark .text-slate-900 {
+  color: #e8edec;
+}
+
+.dark .bg-red-50 {
+  background-color: #2a1a1a;
+}
+
+.dark .bg-orange-50 {
+  background-color: #2a221a;
+}
+
+.dark .text-red-700 {
+  color: #ff6b6b;
+}
+
+.dark .text-orange-700 {
+  color: #ffa94d;
+}
+
+.dark .bg-white {
+  background-color: #1a2a25;
+}
+
+.dark .text-indigo-600 {
+  color: #7a9e8e;
+}
+
+.dark .border-indigo-600 {
+  border-color: #7a9e8e;
+}
+
+.dark .bg-indigo-600 {
+  background-color: #0d5c52;
+}
+
+.dark .bg-indigo-100 {
+  background-color: #1a2a25;
+}
+
+.dark .text-indigo-700 {
+  color: #14a892;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--sghi-ink);
+  background: var(--sghi-cream);
+  -webkit-font-smoothing: antialiased;
+  margin: 0;
+}
+
+body.layout-app {
+  padding-top: 4rem;
+}
+
+@media (min-width: 1024px) {
+  body.layout-app {
+    padding-top: 4.25rem;
+  }
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* ── Composants réutilisables ── */
+.sghi-card {
+  background: var(--sghi-white);
+  border: 1px solid var(--sghi-border);
+  border-radius: var(--sghi-radius-lg);
+  box-shadow: var(--sghi-shadow);
+}
+
+.sghi-card-hover {
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.sghi-card-hover:hover {
+  box-shadow: var(--sghi-shadow-lg);
+  border-color: color-mix(in srgb, var(--sghi-teal) 25%, var(--sghi-border));
+  transform: translateY(-1px);
+}
+
+.sghi-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  background: linear-gradient(135deg, var(--sghi-teal) 0%, #0a4a42 100%);
+  color: white;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 8px rgba(13, 92, 82, 0.25);
+}
+
+.sghi-btn-primary:hover:not(:disabled) {
+  opacity: 0.95;
+  transform: translateY(-1px);
+}
+
+.sghi-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sghi-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  background: transparent;
+  color: var(--sghi-teal);
+  border: 1px solid var(--sghi-border);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.sghi-btn-ghost:hover {
+  background: var(--sghi-teal-soft);
+  border-color: color-mix(in srgb, var(--sghi-teal) 30%, var(--sghi-border));
+}
+
+.sghi-input {
+  width: 100%;
+  border: 1px solid var(--sghi-border);
+  border-radius: var(--sghi-radius);
+  padding: 0.625rem 1rem;
+  font-size: 0.9375rem;
+  background: var(--sghi-white);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.sghi-input:focus {
+  outline: none;
+  border-color: var(--sghi-teal-light);
+  box-shadow: 0 0 0 3px rgba(20, 168, 146, 0.15);
+}
+
+.sghi-page-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--sghi-ink);
+  line-height: 1.2;
+}
+
+.sghi-page-subtitle {
+  font-size: 0.9375rem;
+  color: var(--sghi-ink-muted);
+  margin-top: 0.375rem;
+}
+
+.sghi-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sghi-pattern {
+  background-image: radial-gradient(circle at 1px 1px, rgba(13, 92, 82, 0.06) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.material-symbols-outlined.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Accueil — transitions hero */
+.hero-fade-enter-active,
+.hero-fade-leave-active {
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.hero-fade-enter-from,
+.hero-fade-leave-to {
+  opacity: 0;
+  transform: translateY(12px);
+}

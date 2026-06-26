@@ -1,0 +1,337 @@
+{% extends 'admin/base.html' %}
+{% load static %}
+
+{% block title %}Dashboard Médical SGHI{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div data-aos="fade-up">
+    <div class="mb-8">
+        <h1 class="text-4xl font-bold gradient-text">Tableau de bord hospitalier</h1>
+        <p class="text-secondary mt-2">Vue d'ensemble en temps réel du système SGHI</p>
+    </div>
+    
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant stat-glow hover-card" data-aos="zoom-in" data-aos-delay="100">
+            <div class="flex justify-between items-start mb-4">
+                <div class="p-3 bg-primary/10 rounded-xl">
+                    <span class="material-symbols-outlined text-primary text-2xl">groups</span>
+                </div>
+                <span class="text-xs font-semibold text-green-600 bg-green-100 px-2 py-1 rounded-full">+12%</span>
+            </div>
+            <p class="text-xs text-secondary uppercase font-semibold tracking-wider">Patients totaux</p>
+            <h2 class="text-3xl font-bold text-on-surface mt-1">{{ total_patients }}</h2>
+        </div>
+        
+        <div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant stat-glow hover-card" data-aos="zoom-in" data-aos-delay="200">
+            <div class="flex justify-between items-start mb-4">
+                <div class="p-3 bg-tertiary/10 rounded-xl">
+                    <span class="material-symbols-outlined text-tertiary text-2xl">local_hospital</span>
+                </div>
+                <span class="text-xs font-semibold text-orange-600 bg-orange-100 px-2 py-1 rounded-full">Actif</span>
+            </div>
+            <p class="text-xs text-secondary uppercase font-semibold tracking-wider">Hospitalisations actives</p>
+            <h2 class="text-3xl font-bold text-on-surface mt-1">{{ hospitalisations_actives }}</h2>
+        </div>
+        
+        <div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant stat-glow hover-card" data-aos="zoom-in" data-aos-delay="300">
+            <div class="flex justify-between items-start mb-4">
+                <div class="p-3 bg-secondary/10 rounded-xl">
+                    <span class="material-symbols-outlined text-secondary text-2xl">bed</span>
+                </div>
+                <span class="text-xs font-semibold text-red-600 bg-red-100 px-2 py-1 rounded-full">{{ taux_occupation }}%</span>
+            </div>
+            <p class="text-xs text-secondary uppercase font-semibold tracking-wider">Taux d'occupation</p>
+            <h2 class="text-3xl font-bold text-on-surface mt-1">{{ lits_occupes }}/{{ total_lits }}</h2>
+            <div class="mt-3 h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: {{ taux_occupation }}%"></div>
+            </div>
+        </div>
+        
+        <div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant stat-glow hover-card" data-aos="zoom-in" data-aos-delay="400">
+            <div class="flex justify-between items-start mb-4">
+                <div class="p-3 bg-primary/10 rounded-xl">
+                    <span class="material-symbols-outlined text-primary text-2xl">pharmacy</span>
+                </div>
+                <span class="text-xs font-semibold text-blue-600 bg-blue-100 px-2 py-1 rounded-full">{{ alertes_pharmacie|length }} alertes</span>
+            </div>
+            <p class="text-xs text-secondary uppercase font-semibold tracking-wider">Pharmacie</p>
+            <h2 class="text-3xl font-bold text-on-surface mt-1">{{ produits_faibles|default:"0" }}</h2>
+            <p class="text-xs text-secondary mt-1">produits en stock critique</p>
+        </div>
+    </div>
+    
+    <!-- Charts Section + Pharmacie -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <!-- Graphique hospitalisations -->
+        <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 hover-card" data-aos="fade-right">
+            <h3 class="text-lg font-semibold text-primary mb-4">Évolution des hospitalisations</h3>
+            <canvas id="hospitalisationsChart" height="200"></canvas>
+        </div>
+        
+        <!-- Graphique services -->
+        <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 hover-card" data-aos="fade-up">
+            <h3 class="text-lg font-semibold text-primary mb-4">Répartition par service</h3>
+            <canvas id="servicesChart" height="200"></canvas>
+        </div>
+        
+        <!-- Pharmacie - Stock critique -->
+        <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 hover-card" data-aos="fade-left">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-primary">Pharmacie - Stock critique</h3>
+                <span class="material-symbols-outlined text-primary">inventory_2</span>
+            </div>
+            {% if produits_faibles %}
+                <div class="space-y-3 max-h-64 overflow-y-auto">
+                    {% for produit in produits_faibles %}
+                    <div class="flex items-center justify-between p-2 bg-error-container/10 rounded-lg border-l-4 border-error">
+                        <div>
+                            <p class="text-sm font-semibold">{{ produit.nom }}</p>
+                            <p class="text-xs text-secondary">Lot: {{ produit.lot|default:"N/A" }}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm font-bold text-error">{{ produit.quantite }} unités</p>
+                            <p class="text-xs text-secondary">Seuil: {{ produit.seuil_alerte }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button class="w-full mt-4 bg-primary text-white py-2 rounded-lg text-sm font-semibold hover:bg-primary/90 transition">
+                    Commander en urgence
+                </button>
+            {% else %}
+                <div class="text-center py-8">
+                    <span class="material-symbols-outlined text-green-500 text-5xl">check_circle</span>
+                    <p class="text-secondary mt-2">Stock pharmacie OK</p>
+                    <p class="text-xs text-secondary">Aucun produit en dessous du seuil</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Wing Status -->
+    <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 mb-8 hover-card" data-aos="fade-up">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-lg font-semibold text-primary">Statut des unités hospitalières</h3>
+            <button class="text-sm text-primary hover:underline">Voir tous les services</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {% for service in services_occupation %}
+            <div class="bg-surface-container p-4 rounded-lg">
+                <div class="flex justify-between mb-3">
+                    <span class="text-sm font-bold">{{ service.nom }}</span>
+                    <span class="text-xs text-secondary">{{ service.occupes }}/{{ service.total }} lits</span>
+                </div>
+                <div class="h-2 w-full bg-surface-container-highest rounded-full overflow-hidden">
+                    <div class="h-full {% if service.taux > 90 %}bg-error{% else %}bg-primary{% endif %} rounded-full" style="width: {{ service.taux }}%"></div>
+                </div>
+                <p class="text-xs {% if service.taux > 90 %}text-error{% else %}text-secondary{% endif %} flex items-center gap-1 mt-3">
+                    {% if service.taux > 90 %}
+                    <span class="material-symbols-outlined text-sm">warning</span> Capacité critique
+                    {% elif service.taux > 70 %}
+                    <span class="material-symbols-outlined text-sm">priority_high</span> Surveillance
+                    {% else %}
+                    <span class="material-symbols-outlined text-sm">check_circle</span> Disponible
+                    {% endif %}
+                </p>
+            </div>
+            {% empty %}
+            <div class="text-center py-8 col-span-3 text-secondary">Aucun service configuré</div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Recent Activity + Alerts + Pharmacie Détail -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Recent Patients Table -->
+        <div class="lg:col-span-2 bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden hover-card" data-aos="fade-right">
+            <div class="p-6 border-b border-outline-variant">
+                <h3 class="text-lg font-semibold text-primary">Activité récente</h3>
+                <p class="text-xs text-secondary mt-1">Dernières admissions et sorties</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-surface-container-low">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-semibold text-secondary uppercase">Patient</th>
+                            <th class="px-6 py-3 text-left text-xs font-semibold text-secondary uppercase">Service</th>
+                            <th class="px-6 py-3 text-left text-xs font-semibold text-secondary uppercase">Statut</th>
+                            <th class="px-6 py-3 text-left text-xs font-semibold text-secondary uppercase">Heure</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-outline-variant/30">
+                        {% for patient in recent_patients %}
+                        <tr class="hover:bg-surface-container-low transition">
+                            <td class="px-6 py-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                                        <span class="text-primary text-sm font-bold">{{ patient.prenom|slice:":1" }}{{ patient.nom|slice:":1" }}</span>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-medium">{{ patient.nom }} {{ patient.prenom }}</p>
+                                        <p class="text-xs text-secondary">ID: #{{ patient.id }}</p>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-3 text-sm">{{ patient.service }}</td>
+                            <td class="px-6 py-3">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                    Actif
+                                </span>
+                            </td>
+                            <td class="px-6 py-3 text-sm text-secondary">{{ patient.date_entree|date:"H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="px-6 py-8 text-center text-secondary">Aucune hospitalisation active</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="p-4 border-t border-outline-variant bg-surface-container-low text-center">
+                <a href="{% url 'patient_list' %}" class="text-sm text-primary font-semibold hover:underline">Voir tous les patients →</a>
+            </div>
+        </div>
+        
+        <!-- Right Panel: Alerts + Quick Actions + Pharmacie -->
+        <div class="space-y-6" data-aos="fade-left">
+           <!-- Alertes système - Version corrigée -->
+            <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 hover-card">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-primary">Alertes système</h3>
+                    <span class="bg-error-container text-error-container text-xs px-2 py-1 rounded-full font-bold">
+                        {{ alertes|length }} alerte(s)
+                    </span>
+                </div>
+                <div class="space-y-4">
+                    {% if alertes %}
+                        {% for alerte in alertes %}
+                        <div class="flex gap-3 p-3 
+                            {% if alerte.type == 'error' %}bg-red-50 border-l-4 border-red-500
+                            {% elif alerte.type == 'warning' %}bg-orange-50 border-l-4 border-orange-500
+                            {% else %}bg-blue-50 border-l-4 border-blue-500{% endif %} rounded-r-lg">
+                            <span class="material-symbols-outlined 
+                                {% if alerte.type == 'error' %}text-red-500
+                                {% elif alerte.type == 'warning' %}text-orange-500
+                                {% else %}text-blue-500{% endif %}">
+                                {{ alerte.icon }}
+                            </span>
+                            <div>
+                                <p class="text-sm font-semibold">{{ alerte.title }}</p>
+                                <p class="text-xs text-gray-600">{{ alerte.message }}</p>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-6 text-secondary">
+                            <span class="material-symbols-outlined text-green-500 text-4xl">check_circle</span>
+                            <p class="mt-2">Aucune alerte système</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Quick Actions -->
+            <div class="bg-primary rounded-xl p-6 shadow-lg hover-card">
+                <h3 class="text-lg font-semibold text-white mb-4">Actions rapides</h3>
+                <div class="space-y-3">
+                    <button class="w-full flex items-center gap-3 p-3 bg-white/10 hover:bg-white/20 rounded-lg transition text-white">
+                        <span class="material-symbols-outlined">person_add</span>
+                        <span class="text-sm">Nouvelle admission</span>
+                    </button>
+                    <button class="w-full flex items-center gap-3 p-3 bg-white/10 hover:bg-white/20 rounded-lg transition text-white">
+                        <span class="material-symbols-outlined">description</span>
+                        <span class="text-sm">Générer rapport</span>
+                    </button>
+                    <button class="w-full flex items-center gap-3 p-3 bg-white/10 hover:bg-white/20 rounded-lg transition text-white">
+                        <span class="material-symbols-outlined">calendar_today</span>
+                        <span class="text-sm">Planifier rendez-vous</span>
+                    </button>
+                    <button class="w-full flex items-center gap-3 p-3 bg-white/10 hover:bg-white/20 rounded-lg transition text-white">
+                        <span class="material-symbols-outlined">shopping_cart</span>
+                        <span class="text-sm">Commande pharmacie</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Pharmacie - Mouvements récents -->
+            <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 hover-card">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-primary">Derniers mouvements pharmacie</h3>
+                    <span class="material-symbols-outlined text-primary">history</span>
+                </div>
+                <div class="space-y-3 max-h-48 overflow-y-auto">
+                    {% for mouvement in mouvements_pharmacie %}
+                    <div class="flex items-center justify-between p-2 border-b border-outline-variant/30">
+                        <div>
+                            <p class="text-sm font-medium">{{ mouvement.produit_nom }}</p>
+                            <p class="text-xs text-secondary">{{ mouvement.date|date:"d/m/Y H:i" }}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm {% if mouvement.type == 'SORTIE' %}text-error{% else %}text-green-600{% endif %} font-semibold">
+                                {{ mouvement.type }}: {{ mouvement.quantite }}
+                            </p>
+                            <p class="text-xs text-secondary">{{ mouvement.prescription_id|default:"Manuel" }}</p>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-6 text-secondary">Aucun mouvement récent</div>
+                    {% endfor %}
+                </div>
+                <button class="w-full mt-4 border border-primary text-primary py-2 rounded-lg text-sm font-semibold hover:bg-primary/5 transition">
+                    Gérer l'inventaire
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Graphique hospitalisations
+    const ctx1 = document.getElementById('hospitalisationsChart').getContext('2d');
+    new Chart(ctx1, {
+        type: 'line',
+        data: {
+            labels: {{ mois_labels|safe }},
+            datasets: [{
+                label: 'Hospitalisations',
+                data: {{ hospitalisations_par_mois }},
+                borderColor: '#003b72',
+                backgroundColor: 'rgba(0, 59, 114, 0.05)',
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+    
+    // Graphique services
+    const ctx2 = document.getElementById('servicesChart').getContext('2d');
+    new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+            labels: {{ services_labels|safe }},
+            datasets: [{
+                data: {{ services_data }},
+                backgroundColor: ['#003b72', '#1d5fa8', '#4a90c4', '#7ab3c8'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Fournisseurs — {{ site.nom_site }}{% endblock %}
+{% block page_title %}Fournisseurs & commandes d'achat{% endblock %}
+{% block page_actions %}
+<a href="{% url 'manage:pharmacy' %}" class="SGHI-btn SGHI-btn-outline"><span class="material-symbols-outlined">arrow_back</span> Inventaire</a>
+{% endblock %}
+{% block content %}
+<div class="grid lg:grid-cols-2 gap-6 mb-6">
+  <div class="SGHI-card p-5">
+    <h3 class="font-semibold mb-3">Nouveau fournisseur</h3>
+    <form method="post" class="grid gap-3 text-sm">{% csrf_token %}
+      <input type="hidden" name="action" value="create"/>
+      <input name="nom" placeholder="Raison sociale *" required class="border border-border rounded-lg px-3 py-2"/>
+      <input name="code" placeholder="Code *" required class="border border-border rounded-lg px-3 py-2"/>
+      <input name="telephone" placeholder="Téléphone *" required class="border border-border rounded-lg px-3 py-2"/>
+      <input name="email" type="email" placeholder="Email *" required class="border border-border rounded-lg px-3 py-2"/>
+      <button class="SGHI-btn SGHI-btn-primary justify-center">Enregistrer</button>
+    </form>
+  </div>
+  <div class="SGHI-card p-5">
+    <h3 class="font-semibold mb-3">Bon de commande fournisseur</h3>
+    <form method="post" class="grid gap-3 text-sm">{% csrf_token %}
+      <input type="hidden" name="action" value="commande_create"/>
+      <select name="fournisseur_id" required class="border border-border rounded-lg px-3 py-2">
+        {% for f in fournisseurs %}<option value="{{ f.id }}">{{ f.nom }}</option>{% endfor %}
+      </select>
+      <input name="date_livraison" type="date" class="border border-border rounded-lg px-3 py-2"/>
+      <textarea name="notes" placeholder="Notes" class="border border-border rounded-lg px-3 py-2"></textarea>
+      <button class="SGHI-btn SGHI-btn-primary justify-center">Créer la commande</button>
+    </form>
+  </div>
+</div>
+<div class="SGHI-card overflow-hidden mb-6">
+  <table class="SGHI-table">
+    <thead><tr><th>Fournisseur</th><th>Code</th><th>Contact</th><th></th></tr></thead>
+    <tbody>{% for f in fournisseurs %}<tr>
+      <td class="font-medium">{{ f.nom }}</td><td>{{ f.code }}</td><td>{{ f.telephone }}</td>
+      <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ f.id }}"/>
+        <button class="text-error text-xs">Désactiver</button></form></td>
+    </tr>{% endfor %}</tbody>
+  </table>
+</div>
+<h3 class="font-semibold mb-3">Commandes récentes</h3>
+<div class="SGHI-card overflow-hidden">
+  <table class="SGHI-table">
+    <thead><tr><th>N° commande</th><th>Fournisseur</th><th>Statut</th><th>Date</th><th>Livraison prévue</th></tr></thead>
+    <tbody>{% for c in commandes %}<tr>
+      <td class="font-mono text-sm">{{ c.numero_commande }}</td><td>{{ c.fournisseur.nom }}</td>
+      <td>{{ c.get_statut_display }}</td><td>{{ c.date_commande|date:"d/m/Y H:i" }}</td>
+      <td>{{ c.date_livraison_prevue|date:"d/m/Y" }}</td>
+    </tr>{% empty %}<tr><td colspan="5" class="text-center py-8 text-muted">Aucune commande</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

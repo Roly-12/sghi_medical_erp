@@ -1,0 +1,162 @@
+# backend/sghi/sghi/security.py
+import hashlib
+import logging
+import random
+import base64
+from cryptography.fernet import Fernet
+from django.conf import settings
+from django.core.mail import send_mail
+from datetime import datetime, timedelta
+
+from django.utils import timezone as dj_timezone
+
+logger = logging.getLogger(__name__)
+
+# Générer une clé Fernet valide (32 bytes encodés en base64)
+def get_cipher_key():
+    """Récupère ou génère une clé de chiffrement valide"""
+    if hasattr(settings, 'FERNET_KEY') and settings.FERNET_KEY:
+        key = settings.FERNET_KEY
+        # Vérifier si la clé est valide, sinon en générer une
+        try:
+            Fernet(key.encode())
+            return key.encode()
+        except:
+            pass
+    
+    # Générer une clé valide
+    return Fernet.generate_key()
+
+# Initialiser Fernet
+cipher = Fernet(get_cipher_key())
+
+def chiffrer_id(valeur):
+    """Chiffre un ID (entier) en string"""
+    if valeur is None:
+        return None
+    return cipher.encrypt(str(valeur).encode()).decode()
+
+def dechiffrer_id(valeur_chiffree):
+    """Déchiffre un ID chiffré en entier"""
+    if valeur_chiffree is None:
+        return None
+    return int(cipher.decrypt(valeur_chiffree.encode()).decode())
+
+# Stockage temporaire des codes MFA (legacy — préférer mfa_store)
+mfa_codes = {}
+
+def normalize_email_local(email):
+    return (email or '').strip().lower()
+
+def generer_code_mfa():
+    return str(random.randint(100000, 999999))
+
+def envoyer_code_mfa(email, code):
+    """Envoie le code MFA. En DEBUG sans SMTP, enregistre le code et log en console."""
+    expires = dj_timezone.now() + timedelta(minutes=5)
+    email_norm = normalize_email_local(email)
+
+    def _persist():
+        from sghi.mfa_store import store_mfa_code
+        store_mfa_code(email, code)
+        # store_mfa_code / store_pending_login synchronisent déjà mfa_codes
+        if email_norm not in mfa_codes:
+            mfa_codes[email_norm] = {'code': str(code).strip(), 'expires_at': expires}
+
+    if not getattr(settings, 'EMAIL_HOST_PASSWORD', ''):
+        logger.error('EMAIL_HOST_PASSWORD non configuré — redémarrez runserver après édition du .env')
+        if settings.DEBUG:
+            _persist()
+            logger.warning('DEBUG MFA (sans SMTP) pour %s : %s', email, code)
+            print(f'[SGHI MFA] {email} → code: {code}')
+            return True
+        return False
+
+    try:
+        send_mail(
+            'Code d\'authentification SGHI',
+            f'Votre code de connexion est: {code}\n\nValable 5 minutes.',
+            settings.DEFAULT_FROM_EMAIL,
+            [email],
+            fail_silently=False,
+        )
+        _persist()
+        return True
+    except Exception as e:
+        logger.exception('Erreur envoi email MFA vers %s: %s', email, e)
+        if settings.DEBUG:
+            _persist()
+            logger.warning('DEBUG MFA (échec SMTP) pour %s : %s', email, code)
+            print(f'[SGHI MFA] {email} → code: {code} (SMTP: {e})')
+            return True
+        return False
+
+def verifier_code_mfa(email, code):
+    """Secours si le cache Django a été vidé (reload serveur)."""
+    email_norm = normalize_email_local(email)
+    submitted = str(code or '').strip()
+    if email_norm not in mfa_codes:
+        return False
+    stored = mfa_codes[email_norm]
+    exp = stored['expires_at']
+    if dj_timezone.is_naive(exp):
+        exp = dj_timezone.make_aware(exp, dj_timezone.get_current_timezone())
+    if dj_timezone.now() > exp:
+        del mfa_codes[email_norm]
+        return False
+    if str(stored['code']).strip() == submitted:
+        del mfa_codes[email_norm]
+        return True
+    return False
+
+
+def send_templated_email(subject, recipient, template_name, context, html_message=None):
+    """Envoie un email en utilisant un template HTML."""
+    from django.template.loader import render_to_string
+
+    context = {**context, 'subject': subject}
+    if html_message is None:
+        html_message = render_to_string(template_name, context)
+
+    try:
+        send_mail(
+            subject,
+            html_message,
+            settings.DEFAULT_FROM_EMAIL,
+            [recipient],
+            fail_silently=False,
+            html_message=html_message,
+        )
+        return True
+    except Exception as e:
+        print(f"Erreur envoi email template: {e}")
+        return False
+
+
+def envoyer_notification_patient(email, sujet, message, lien=None):
+    context = {
+        'message': message,
+        'lien': lien,
+        'signature': 'SGHI Medical ERP',
+    }
+    return send_templated_email(
+        subject=sujet,
+        recipient=email,
+        template_name='emails/generic_notification.html',
+        context=context,
+    )
+
+# Sessions actives
+active_sessions = {}
+
+def enregistrer_session(user_id, session_key):
+    active_sessions[user_id] = session_key
+
+def verifier_session_unique(user_id, session_key):
+    if user_id in active_sessions:
+        return active_sessions[user_id] == session_key
+    return True
+
+def supprimer_session(user_id):
+    if user_id in active_sessions:
+        del active_sessions[user_id]

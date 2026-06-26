@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <title>Agenda RDV — {{ date_jour|date:"d/m/Y" }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 12px; padding: 20px; }
+    h1 { color: #0c4a6e; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; }
+    th { background: #f1f5f9; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body onload="window.print()">
+  <div class="no-print" style="margin-bottom:12px"><button onclick="window.print()">Imprimer</button></div>
+  <h1>{{ site.nom_site|default:"SGHI" }} — Planning consultations</h1>
+  <p>Date : <strong>{{ date_jour|date:"l d F Y" }}</strong> — Service accueil / secrétariat</p>
+  <table>
+    <thead><tr><th>Heure</th><th>Patient</th><th>Médecin</th><th>Spécialité</th><th>Statut</th><th>Motif</th></tr></thead>
+    <tbody>
+      {% for r in rendez_vous %}
+      <tr>
+        <td>{{ r.date_heure|date:"H:i" }}</td>
+        <td>{{ r.patient.nom }} {{ r.patient.prenom }}</td>
+        <td>Dr {{ r.medecin.user.last_name }}</td>
+        <td>{{ r.medecin.specialite }}</td>
+        <td>{{ r.get_statut_display }}</td>
+        <td>{{ r.motif|default:"—" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" style="text-align:center">Aucun rendez-vous ce jour</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p style="margin-top:24px;font-size:10px;color:#64748b">Document destiné au poste secrétariat — cocher à l'arrivée du patient.</p>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Infrastructure — SGHI{% endblock %}
+{% block content %}
+<h2 class="text-2xl font-bold mb-6">Infrastructure — Bâtiments / Services / Chambres</h2>
+<div class="grid lg:grid-cols-3 gap-6 mb-8">
+  <div class="border rounded-xl p-4 bg-white">
+    <h3 class="font-semibold mb-3">+ Bâtiment</h3>
+    <form method="post" class="space-y-2">{% csrf_token %}
+      <input type="hidden" name="action" value="batiment_create"/>
+      <input name="nom" placeholder="Nom" required class="w-full border rounded px-3 py-2 text-sm"/>
+      <input name="adresse" placeholder="Adresse" class="w-full border rounded px-3 py-2 text-sm"/>
+      <button class="w-full bg-primary text-white py-2 rounded text-sm">Créer</button>
+    </form>
+  </div>
+  <div class="border rounded-xl p-4 bg-white">
+    <h3 class="font-semibold mb-3">+ Service</h3>
+    <form method="post" class="space-y-2">{% csrf_token %}
+      <input type="hidden" name="action" value="service_create"/>
+      <input name="nom" placeholder="Nom service" required class="w-full border rounded px-3 py-2 text-sm"/>
+      <select name="batiment_id" required class="w-full border rounded px-3 py-2 text-sm">
+        {% for b in batiments %}<option value="{{ b.id }}">{{ b.nom }}</option>{% endfor %}
+      </select>
+      <button class="w-full bg-primary text-white py-2 rounded text-sm">Créer</button>
+    </form>
+  </div>
+  <div class="border rounded-xl p-4 bg-white">
+    <h3 class="font-semibold mb-3">+ Chambre</h3>
+    <form method="post" class="space-y-2">{% csrf_token %}
+      <input type="hidden" name="action" value="chambre_create"/>
+      <input name="numero" placeholder="N° chambre" required class="w-full border rounded px-3 py-2 text-sm"/>
+      <select name="service_id" required class="w-full border rounded px-3 py-2 text-sm">
+        {% for s in services %}<option value="{{ s.id }}">{{ s.nom }} ({{ s.batiment.nom }})</option>{% endfor %}
+      </select>
+      <button class="w-full bg-primary text-white py-2 rounded text-sm">Créer</button>
+    </form>
+  </div>
+</div>
+<div class="bg-white border rounded-xl overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-surface-container-low"><tr>
+      <th class="px-4 py-3 text-left">Bâtiment</th><th class="px-4 py-3 text-left">Services</th><th class="px-4 py-3">Action</th>
+    </tr></thead>
+    <tbody class="divide-y">
+      {% for b in batiments %}
+      <tr>
+        <td class="px-4 py-3 font-medium">{{ b.nom }}</td>
+        <td class="px-4 py-3 text-on-surface-variant">
+          {% for s in b.services.all %}{{ s.nom }}{% if s.chambres.count %} ({{ s.chambres.count }} ch.){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+        </td>
+        <td class="px-4 py-3">
+          <form method="post" onsubmit="return confirm('Supprimer ce bâtiment et tout son contenu ?')">{% csrf_token %}
+            <input type="hidden" name="action" value="delete_batiment"/><input type="hidden" name="id" value="{{ b.id }}"/>
+            <button class="text-error text-sm">Supprimer</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="3" class="px-4 py-8 text-center">Aucun bâtiment</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="mt-4 text-sm"><a href="{% url 'manage:lits' %}" class="text-primary font-semibold">→ Gérer les lits</a></p>
+{% endblock %}

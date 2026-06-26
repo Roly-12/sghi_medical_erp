@@ -1,0 +1,155 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Pharmacie — SGHI{% endblock %}
+{% block extra_head %}
+<style>
+  .cmd-badge { display:inline-flex;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase }
+  .cmd-EN_ATTENTE { background:#fef3c7;color:#b45309 }
+  .cmd-CONFIRME { background:#dcfce7;color:#15803d }
+  .cmd-FACTUREE { background:#e0f2fe;color:#0369a1 }
+  .cmd-ANNULE { background:#fee2e2;color:#b91c1c }
+  .cmd-LIVREE { background:#f1f5f9;color:#475569 }
+  .cmd-btn { display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:600;border:none;cursor:pointer }
+  .cmd-btn-ok { background:#15803d;color:#fff }
+  .cmd-btn-no { background:#fee2e2;color:#b91c1c;border:1px solid #fecaca }
+  .modal-bg { display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:50;align-items:center;justify-content:center }
+  .modal-bg.open { display:flex }
+</style>
+{% endblock %}
+{% block content %}
+<div class="flex justify-between items-center mb-4">
+  <h2 class="text-2xl font-bold">Pharmacie — CRUD</h2>
+  <a href="{% url 'manage:pharmacy_fournisseurs' %}" class="text-sm text-primary">Fournisseurs & commandes →</a>
+</div>
+
+<div class="mb-6 border rounded-xl p-4 bg-white">
+  <h3 class="font-semibold mb-2">+ Produit</h3>
+  <form method="post" class="grid md:grid-cols-4 gap-2 text-sm">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <input name="code" placeholder="Code *" required class="border rounded px-2 py-1"/>
+    <input name="nom" placeholder="Nom *" required class="border rounded px-2 py-1"/>
+    <input name="quantite_stock" type="number" placeholder="Stock" value="0" class="border rounded px-2 py-1"/>
+    <input name="prix_vente" placeholder="Prix vente" class="border rounded px-2 py-1"/>
+    <input name="date_fabrication" type="date" required class="border rounded px-2 py-1"/>
+    <input name="date_peremption" type="date" required class="border rounded px-2 py-1"/>
+    <button class="bg-primary text-white rounded px-4 py-1">Ajouter</button>
+  </form>
+</div>
+
+<div class="mb-6 border rounded-xl p-4 bg-white">
+  <h3 class="font-semibold mb-2">Mouvement de stock</h3>
+  <form method="post" class="flex flex-wrap gap-2 text-sm">{% csrf_token %}
+    <input type="hidden" name="action" value="mouvement"/>
+    <select name="produit_id" required class="border rounded px-2 py-1">
+      {% for p in produits %}<option value="{{ p.id }}">{{ p.nom }} ({{ p.quantite_stock }})</option>{% endfor %}
+    </select>
+    <select name="type_mouvement" class="border rounded px-2 py-1">
+      <option value="ENTREE">Entrée</option><option value="SORTIE">Sortie</option>
+      <option value="AJUSTEMENT">Ajustement</option>
+    </select>
+    <input name="quantite" type="number" min="1" placeholder="Qté" required class="border rounded px-2 py-1 w-20"/>
+    <input name="motif" placeholder="Motif" class="border rounded px-2 py-1 flex-1"/>
+    <button class="bg-secondary text-white rounded px-4 py-1">Enregistrer</button>
+  </form>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-6">
+  <div class="bg-white border rounded-xl overflow-hidden">
+    <div class="p-4 border-b font-semibold">Inventaire (modifier / désactiver)</div>
+    <table class="w-full text-sm"><thead class="bg-surface-container-low"><tr>
+      <th class="px-3 py-2 text-left">Produit</th><th class="px-3 py-2">Stock</th><th class="px-3 py-2">Actions</th>
+    </tr></thead><tbody>
+      {% for p in produits %}<tr class="border-t">
+        <td class="px-3 py-2">{{ p.nom }} <span class="text-xs text-gray-400">{{ p.code }}</span></td>
+        <td class="px-3 py-2 text-center {% if p.est_critique %}text-error font-bold{% endif %}">{{ p.quantite_stock }}</td>
+        <td class="px-3 py-2">
+          <form method="post" class="inline-flex gap-1">{% csrf_token %}
+            <input type="hidden" name="action" value="update"/><input type="hidden" name="id" value="{{ p.id }}"/>
+            <input name="nom" value="{{ p.nom }}" class="border rounded px-1 w-24 text-xs"/>
+            <input name="quantite_stock" type="number" value="{{ p.quantite_stock }}" class="border rounded px-1 w-12 text-xs"/>
+            <button class="text-primary text-xs">OK</button>
+          </form>
+          <form method="post" class="inline">{% csrf_token %}
+            <input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ p.id }}"/>
+            <button class="text-error text-xs ml-1">×</button>
+          </form>
+        </td>
+      </tr>{% endfor %}
+    </tbody></table>
+  </div>
+  <div class="space-y-6">
+    <div class="bg-white border rounded-xl overflow-hidden">
+      <div class="p-4 border-b font-semibold">Commandes patients en ligne</div>
+      <div class="divide-y max-h-[480px] overflow-y-auto">
+        {% for c in commandes_patients %}
+        <div class="p-4 text-sm">
+          <div class="flex justify-between items-start gap-2 mb-2">
+            <div>
+              <p class="font-semibold">#{{ c.id }} — {{ c.patient }}</p>
+              <p class="text-xs text-gray-500">{{ c.created_at|date:"d/m/Y H:i" }}</p>
+            </div>
+            <span class="cmd-badge cmd-{{ c.statut }}">{{ c.get_statut_display }}</span>
+          </div>
+          <ul class="text-xs text-gray-600 mb-2 space-y-0.5">
+            {% for l in c.lignes.all %}
+            <li>{{ l.produit.nom }} × {{ l.quantite }} — {{ l.sous_total|floatformat:0 }} FCFA</li>
+            {% endfor %}
+          </ul>
+          {% if c.motif_annulation %}<p class="text-xs text-red-600 mb-2">Motif : {{ c.motif_annulation }}</p>{% endif %}
+          {% if c.facture %}<p class="text-xs text-blue-600 mb-2">Facture : {{ c.facture.numero_facture }}</p>{% endif %}
+          <div class="flex flex-wrap gap-2">
+            {% if c.statut == 'EN_ATTENTE' %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="commande_confirmer"/><input type="hidden" name="id" value="{{ c.id }}"/>
+              <button type="submit" class="cmd-btn cmd-btn-ok">Confirmer</button>
+            </form>
+            <button type="button" class="cmd-btn cmd-btn-no" onclick="openAnnule({{ c.id }})">Annuler</button>
+            {% endif %}
+            {% if c.statut == 'CONFIRME' and not c.facture %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="commande_facturer"/><input type="hidden" name="id" value="{{ c.id }}"/>
+              <button type="submit" class="cmd-btn cmd-btn-ok">Émettre facture</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% empty %}
+        <p class="px-4 py-8 text-center text-gray-500">Aucune commande patient</p>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="bg-white border rounded-xl overflow-hidden">
+      <div class="p-4 border-b font-semibold">Derniers mouvements</div>
+      <table class="w-full text-xs"><tbody>
+        {% for m in mouvements %}<tr class="border-t"><td class="px-3 py-2">{{ m.produit.nom }}</td>
+        <td class="px-3 py-2">{{ m.type_mouvement }} ×{{ m.quantite }}</td>
+        <td class="px-3 py-2">{{ m.created_at|date:"d/m H:i" }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </div>
+</div>
+
+<div id="modal-annule" class="modal-bg">
+  <div class="bg-white rounded-xl p-6 w-full max-w-md mx-4 shadow-xl">
+    <h3 class="font-semibold text-lg mb-3">Annuler la commande</h3>
+    <form method="post" id="form-annule">{% csrf_token %}
+      <input type="hidden" name="action" value="commande_annuler"/>
+      <input type="hidden" name="id" id="annule-id"/>
+      <label class="block text-sm font-medium mb-1">Explication pour le patient *</label>
+      <textarea name="motif" required rows="4" class="w-full border rounded-lg px-3 py-2 mb-4 text-sm" placeholder="Ex : produit en rupture, ordonnance requise..."></textarea>
+      <div class="flex gap-2 justify-end">
+        <button type="button" onclick="closeAnnule()" class="px-4 py-2 border rounded-lg text-sm">Fermer</button>
+        <button type="submit" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold">Confirmer l'annulation</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+function openAnnule(id) {
+  document.getElementById('annule-id').value = id;
+  document.getElementById('modal-annule').classList.add('open');
+}
+function closeAnnule() {
+  document.getElementById('modal-annule').classList.remove('open');
+}
+</script>
+{% endblock %}

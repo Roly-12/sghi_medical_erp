@@ -1,0 +1,52 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Paramètres — SGHI{% endblock %}
+{% block page_title %}Paramètres établissement{% endblock %}
+{% block content %}
+<h2 class="text-2xl font-bold mb-6">Identité visuelle & contact</h2>
+<form method="post" enctype="multipart/form-data" class="max-w-2xl space-y-6">
+  {% csrf_token %}
+
+  <div class="SGHI-card p-6">
+    <h3 class="font-semibold text-ink mb-4">Logo de l'établissement</h3>
+    <div class="flex flex-col sm:flex-row items-center gap-6">
+      {% if params.logo %}
+      <img src="{{ params.logo.url }}" alt="Logo actuel" class="w-32 h-32 object-contain rounded-xl border-2 border-border bg-white p-3 shadow-sm"/>
+      {% else %}
+      <div class="w-32 h-32 rounded-xl border-2 border-dashed border-border flex items-center justify-center text-muted text-sm text-center px-2">
+        Aucun logo
+      </div>
+      {% endif %}
+      <div class="flex-1 w-full">
+        <p class="text-sm text-muted mb-2">Format PNG ou JPG recommandé. Affiché sur le frontend et dans cette barre latérale.</p>
+        <input type="file" name="logo" accept="image/*" class="w-full text-sm"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="SGHI-card p-6 space-y-4">
+    <div>
+      <label class="block text-sm font-medium text-muted mb-1">Nom du site (SGHI)</label>
+      <input name="nom_site" value="{{ params.nom_site }}" class="w-full border border-border rounded-lg px-3 py-2" placeholder="SGHI Medical"/>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-muted mb-1">Email contact</label>
+      <input name="email_contact" value="{{ params.email_contact }}" class="w-full border border-border rounded-lg px-3 py-2"/>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-muted mb-1">Téléphone</label>
+      <input name="telephone_contact" value="{{ params.telephone_contact }}" class="w-full border border-border rounded-lg px-3 py-2" placeholder="+242 …"/>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-muted mb-1">Adresse (carte & pied de page)</label>
+      <textarea name="adresse_siege" rows="3" class="w-full border border-border rounded-lg px-3 py-2">{{ params.adresse_siege }}</textarea>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-muted mb-1">Texte pied de page</label>
+      <input name="footer_texte" value="{{ params.footer_texte }}" class="w-full border border-border rounded-lg px-3 py-2"/>
+    </div>
+  </div>
+
+  <button type="submit" class="SGHI-btn SGHI-btn-primary px-8 py-3">Enregistrer les paramètres</button>
+</form>
+<p class="mt-4 text-sm text-muted">Les modifications sont visibles sur le portail patient (5173) après rechargement.</p>
+{% endblock %}

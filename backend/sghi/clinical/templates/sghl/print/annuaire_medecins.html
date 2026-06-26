@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <title>Annuaire médecins — {{ site.nom_site }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 11px; padding: 20px; }
+    h1 { color: #0c4a6e; border-bottom: 2px solid #0c4a6e; padding-bottom: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+    .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; page-break-inside: avoid; }
+    .card img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; float: left; margin-right: 10px; }
+    .spec { color: #0369a1; font-weight: bold; font-size: 10px; text-transform: uppercase; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body onload="window.print()">
+  <div class="no-print" style="margin-bottom:12px"><button onclick="window.print()">Imprimer</button></div>
+  <h1>{{ site.nom_site|default:"SGHI" }} — Corps médical</h1>
+  <p style="color:#64748b">Annuaire pour affichage accueil / orientation patients — {% now "d/m/Y" %}</p>
+  <div class="grid">
+    {% for m in medecins %}
+    <div class="card">
+      {% if m.photo %}<img src="{{ m.photo.url }}" alt=""/>{% endif %}
+      <p class="spec">{{ m.specialite }}</p>
+      <p><strong>Dr {{ m.user.last_name }} {{ m.user.first_name }}</strong></p>
+      {% if m.numero_ordre %}<p>Ordre n° {{ m.numero_ordre }}</p>{% endif %}
+      <p>{{ m.telephone }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

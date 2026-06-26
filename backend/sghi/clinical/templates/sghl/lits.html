@@ -1,0 +1,42 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Lits — SGHI{% endblock %}
+{% block content %}
+<div class="flex justify-between items-center mb-4">
+  <h2 class="text-2xl font-bold">Lits — CRUD</h2>
+  <a href="{% url 'manage:infrastructure' %}" class="text-sm text-primary">Infrastructure →</a>
+</div>
+<div class="mb-6 border rounded-xl p-4 bg-white">
+  <form method="post" class="flex flex-wrap gap-2 items-end">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <input name="numero" placeholder="N° lit" required class="border rounded px-3 py-2 text-sm"/>
+    <select name="chambre_id" required class="border rounded px-3 py-2 text-sm">
+      {% for c in chambres %}<option value="{{ c.id }}">Ch. {{ c.numero }} — {{ c.service.nom }}</option>{% endfor %}
+    </select>
+    <button class="bg-primary text-white px-4 py-2 rounded-lg text-sm">+ Lit</button>
+  </form>
+</div>
+<div class="grid md:grid-cols-3 gap-4">
+  {% for lit in lits %}
+  <div class="bg-surface-container-lowest border rounded-xl p-4">
+    <p class="font-bold">Lit {{ lit.numero }}</p>
+    <p class="text-sm text-on-surface-variant">{{ lit.chambre.service.nom }} / Ch. {{ lit.chambre.numero }}</p>
+    <span class="inline-block mt-2 px-2 py-0.5 rounded text-xs {% if lit.occupe %}bg-error-container text-error{% else %}bg-secondary/20 text-secondary{% endif %}">
+      {% if lit.occupe %}Occupé{% else %}Libre{% endif %}
+    </span>
+    <div class="mt-3 flex gap-2 text-xs">
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="id" value="{{ lit.id }}"/>
+        <input type="hidden" name="action" value="{% if lit.occupe %}liberer{% else %}occuper{% endif %}"/>
+        <button class="text-primary">{% if lit.occupe %}Libérer{% else %}Occuper{% endif %}</button>
+      </form>
+      {% if not lit.occupe %}
+      <form method="post" onsubmit="return confirm('Supprimer ?')">{% csrf_token %}
+        <input type="hidden" name="id" value="{{ lit.id }}"/><input type="hidden" name="action" value="delete"/>
+        <button class="text-error">Suppr.</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% empty %}<p class="col-span-3 text-center py-8">Aucun lit — créez d'abord l'infrastructure</p>{% endfor %}
+</div>
+{% endblock %}

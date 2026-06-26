@@ -1,0 +1,83 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Gestion des utilisateurs — {{ site.nom_site }}{% endblock %}
+{% block page_title %}Gestion des utilisateurs{% endblock %}
+{% block page_actions %}
+<button type="button" onclick="document.getElementById('form-create').classList.toggle('hidden')" class="SGHI-btn SGHI-btn-primary">
+  <span class="material-symbols-outlined">person_add</span> Nouvel utilisateur
+</button>
+{% endblock %}
+{% block content %}
+<div id="form-create" class="hidden no-print SGHI-card p-6 mb-6">
+  <h3 class="font-semibold mb-4">Creer un utilisateur</h3>
+  <form method="post" class="grid md:grid-cols-2 gap-4">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <input type="email" name="email" placeholder="Email (identifiant)" class="border border-border rounded-lg px-3 py-2 text-sm" required>
+    <input type="text" name="password" placeholder="Mot de passe" class="border border-border rounded-lg px-3 py-2 text-sm" required>
+
+    <input type="text" name="first_name" placeholder="Prenom" class="border border-border rounded-lg px-3 py-2 text-sm">
+    <input type="text" name="last_name" placeholder="Nom" class="border border-border rounded-lg px-3 py-2 text-sm">
+    <select name="role" class="border border-border rounded-lg px-3 py-2 text-sm">
+      {% for value, label in role_choices %}
+        <option value="{{ value }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="md:col-span-2 SGHI-btn SGHI-btn-primary justify-center">Creer l'utilisateur</button>
+  </form>
+</div>
+
+<div class="SGHI-card overflow-hidden">
+  <table class="SGHI-table">
+    <thead>
+      <tr>
+        <th>Utilisateur</th>
+        <th>Nom complet</th>
+        <th>Role</th>
+        <th class="text-center">Actif</th>
+        <th class="no-print text-center">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for user in users_data %}
+      <tr>
+        <td class="font-mono text-muted">{{ user.username }}</td>
+        <td>{{ user.full_name }}</td>
+        <td>
+          <form method="post" class="no-print">{% csrf_token %}
+            <input type="hidden" name="action" value="update_role">
+            <input type="hidden" name="user_id" value="{{ user.id }}">
+            <select name="role" onchange="this.form.submit()" class="border border-border rounded px-2 py-1 text-sm">
+              {% for value, label in role_choices %}
+                <option value="{{ value }}"{% if value == user.role %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </form>
+          <span class="hidden print:inline">{{ user.role }}</span>
+        </td>
+        <td class="text-center">
+          <form method="post" class="no-print inline">{% csrf_token %}
+            <input type="hidden" name="action" value="toggle_active">
+            <input type="hidden" name="user_id" value="{{ user.id }}">
+            <button type="submit" class="text-sm {% if user.is_active %}text-green-600{% else %}text-red-600{% endif %}">
+              {{ user.is_active|yesno:"Actif,Inactif" }}
+            </button>
+          </form>
+          <span class="hidden print:inline">{{ user.is_active|yesno:"Actif,Inactif" }}</span>
+        </td>
+        <td class="no-print text-center">
+          {% if user.id != request.user.id %}
+          <form method="post" onsubmit="return confirm('Supprimer ?')" class="inline">{% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="user_id" value="{{ user.id }}">
+            <button class="text-error text-xs">Supprimer</button>
+          </form>
+          {% else %}
+          <span class="text-muted text-xs">(vous)</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Audit — SGHI{% endblock %}
+{% block content %}
+<h2 class="text-2xl font-bold mb-4">Audit Trail</h2>
+<table class="w-full bg-surface-container-lowest border rounded-xl text-sm overflow-hidden">
+  <thead class="bg-surface-container-low"><tr>
+    <th class="px-4 py-3 text-left">Horodatage</th><th class="px-4 py-3 text-left">Utilisateur</th>
+    <th class="px-4 py-3 text-left">Action</th><th class="px-4 py-3 text-left">IP</th><th class="px-4 py-3 text-left">Statut</th>
+  </tr></thead>
+  <tbody>{% for log in logs %}<tr class="border-t hover:bg-surface-container-low">
+    <td class="px-4 py-3">{{ log.created_at|date:"d/m/Y H:i:s" }}</td>
+    <td class="px-4 py-3">{{ log.user|default:"—" }}</td>
+    <td class="px-4 py-3">{{ log.action }}</td>
+    <td class="px-4 py-3">{{ log.ip_address }}</td>
+    <td class="px-4 py-3">{{ log.status_code|default:"—" }}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% endblock %}

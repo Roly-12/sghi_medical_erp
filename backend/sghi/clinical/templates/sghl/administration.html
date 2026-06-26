@@ -1,0 +1,65 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Administration — {{ site.nom_site }}{% endblock %}
+{% block page_title %}Centre d'administration{% endblock %}
+{% block content %}
+<p class="text-sm text-muted mb-6">Modules métier — accès selon votre rôle (secrétariat, direction, services cliniques).
+</p>
+
+<div class="mb-8 no-print">
+  <h3 class="text-sm font-semibold uppercase tracking-wide text-muted mb-3">Impressions courantes (secrétariat)</h3>
+  <div class="flex flex-wrap gap-3">
+    <a href="{% url 'manage:print_rendez_vous' %}" target="_blank" class="SGHI-btn SGHI-btn-print"><span
+        class="material-symbols-outlined">print</span> Planning RDV du jour</a>
+    <a href="{% url 'manage:print_patients' %}" target="_blank" class="SGHI-btn SGHI-btn-print"><span
+        class="material-symbols-outlined">print</span> Registre patients</a>
+    <a href="{% url 'manage:print_medecins' %}" target="_blank" class="SGHI-btn SGHI-btn-print"><span
+        class="material-symbols-outlined">print</span> Annuaire médecins</a>
+    <a href="{% url 'manage:billing' %}" class="SGHI-btn SGHI-btn-outline"><span
+        class="material-symbols-outlined">receipt_long</span> Factures (impression individuelle)</a>
+    <a href="{% url 'manage:admin_users' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+      <span class="material-symbols-outlined text-accent text-3xl">admin_panel_settings</span>
+      <p class="font-semibold mt-2">Gestion des utilisateurs</p>
+      <p class="text-xs text-muted mt-1">Créer, modifier, rôles</p>
+    </a>
+  </div>
+</div>
+
+<div class="grid md:grid-cols-3 lg:grid-cols-4 gap-4">
+  <a href="{% url 'manage:patients' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+    <span class="material-symbols-outlined text-accent text-3xl">groups</span>
+    <p class="font-semibold mt-2">Patients & accueil</p>
+    <p class="text-xs text-muted mt-1">Enregistrement, dossiers</p>
+  </a>
+  <a href="{% url 'manage:medecins' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+    <span class="material-symbols-outlined text-accent text-3xl">badge</span>
+    <p class="font-semibold mt-2">Corps médical</p>
+    <p class="text-xs text-muted mt-1">Photos, spécialités, ordre</p>
+  </a>
+  <a href="{% url 'manage:rendez_vous' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+    <span class="material-symbols-outlined text-accent text-3xl">calendar_month</span>
+    <p class="font-semibold mt-2">Agenda / RDV</p>
+    <p class="text-xs text-muted mt-1">Secrétariat médical</p>
+  </a>
+  <a href="{% url 'manage:billing' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+    <span class="material-symbols-outlined text-accent text-3xl">receipt_long</span>
+    <p class="font-semibold mt-2">Facturation</p>
+    <p class="text-xs text-muted mt-1">Caisse, factures PDF</p>
+  </a>
+  <a href="{% url 'manage:infrastructure' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+    <span class="material-symbols-outlined text-accent text-3xl">domain</span>
+    <p class="font-semibold mt-2">Infrastructure</p>
+  </a>
+  <a href="{% url 'manage:rh' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+    <span class="material-symbols-outlined text-accent text-3xl">groups</span>
+    <p class="font-semibold mt-2">RH & gardes</p>
+  </a>
+  <a href="{% url 'manage:audit' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+    <span class="material-symbols-outlined text-accent text-3xl">verified_user</span>
+    <p class="font-semibold mt-2">Journal sécurité</p>
+  </a>
+  <a href="{% url 'manage:settings' %}" class="SGHI-card p-5 hover:border-accent transition-colors">
+    <span class="material-symbols-outlined text-accent text-3xl">settings</span>
+    <p class="font-semibold mt-2">Paramètres établissement</p>
+  </a>
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Annuaire médecins — {{ site.nom_site }}{% endblock %}
+{% block page_title %}Annuaire des médecins{% endblock %}
+{% block page_actions %}
+<a href="{% url 'manage:print_medecins' %}" target="_blank" class="SGHI-btn SGHI-btn-print no-print">
+  <span class="material-symbols-outlined">print</span> Imprimer l'annuaire
+</a>
+<button type="button" onclick="document.getElementById('form-medecin').classList.toggle('hidden')" class="SGHI-btn SGHI-btn-primary no-print">
+  <span class="material-symbols-outlined">person_add</span> Nouveau médecin
+</button>
+{% endblock %}
+{% block content %}
+<p class="text-sm text-muted mb-6 no-print">Enregistrement des praticiens avec photo pour l'accueil et le portail patient (comme dans les cliniques privées).</p>
+
+<div id="form-medecin" class="hidden no-print SGHI-card p-6 mb-8">
+  <h3 class="font-semibold text-ink mb-4">Fiche praticien — nouvel enregistrement</h3>
+  <form method="post" enctype="multipart/form-data" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1">Nom *</label>
+      <input name="nom" required class="w-full border border-border rounded-lg px-3 py-2 text-sm"/>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1">Prénom *</label>
+      <input name="prenom" required class="w-full border border-border rounded-lg px-3 py-2 text-sm"/>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1">Spécialité *</label>
+      <input name="specialite" required placeholder="Ex. Cardiologie" class="w-full border border-border rounded-lg px-3 py-2 text-sm"/>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1">N° ordre professionnel</label>
+      <input name="numero_ordre" class="w-full border border-border rounded-lg px-3 py-2 text-sm"/>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1">Téléphone *</label>
+      <input name="telephone" required class="w-full border border-border rounded-lg px-3 py-2 text-sm"/>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1">Email (identifiant) *</label>
+      <input name="email" type="email" required class="w-full border border-border rounded-lg px-3 py-2 text-sm"/>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1">Mot de passe initial *</label>
+      <input name="password" type="password" required class="w-full border border-border rounded-lg px-3 py-2 text-sm"/>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-muted mb-1">Photo professionnelle</label>
+      <input name="photo" type="file" accept="image/*" class="w-full text-sm"/>
+    </div>
+    <div class="md:col-span-2 lg:col-span-3 text-sm text-muted bg-teal-50 border border-teal-100 rounded-lg px-3 py-2">
+      Ce médecin sera visible automatiquement sur le <strong>site web</strong> et l’<strong>application mobile</strong> (même annuaire).
+    </div>
+    <div class="md:col-span-2 lg:col-span-3">
+      <button type="submit" class="SGHI-btn SGHI-btn-primary">Enregistrer le médecin</button>
+    </div>
+  </form>
+</div>
+
+<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5 print-area">
+  {% for m in medecins %}
+  <div class="SGHI-card overflow-hidden">
+    <div class="flex gap-4 p-5 border-b border-border bg-slate-50">
+      {% if m.photo %}
+      <img src="{{ m.photo.url }}" alt="Dr {{ m.user.last_name }}" class="w-20 h-20 rounded-xl object-cover border-2 border-white shadow"/>
+      {% else %}
+      <div class="w-20 h-20 rounded-xl bg-primary flex items-center justify-center text-white text-2xl font-bold shrink-0">
+        {{ m.user.first_name|slice:":1" }}{{ m.user.last_name|slice:":1" }}
+      </div>
+      {% endif %}
+      <div class="min-w-0">
+        <p class="text-xs font-semibold uppercase text-accent tracking-wide">{{ m.specialite }}</p>
+        <h3 class="text-lg font-bold text-ink truncate">Dr {{ m.user.last_name }} {{ m.user.first_name }}</h3>
+        {% if m.numero_ordre %}<p class="text-xs text-muted">Ordre n° {{ m.numero_ordre }}</p>{% endif %}
+        <p class="text-sm text-muted mt-1">{{ m.telephone }}</p>
+      </div>
+    </div>
+    <div class="p-4 no-print space-y-3">
+      <form method="post" enctype="multipart/form-data" class="space-y-2">{% csrf_token %}
+        <input type="hidden" name="action" value="update"/><input type="hidden" name="id" value="{{ m.id }}"/>
+        <div class="grid grid-cols-2 gap-2">
+          <input name="specialite" value="{{ m.specialite }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+          <input name="telephone" value="{{ m.telephone }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+          <input name="numero_ordre" value="{{ m.numero_ordre }}" placeholder="N° ordre" class="border border-border rounded px-2 py-1.5 text-sm col-span-2"/>
+        </div>
+        <input name="photo" type="file" accept="image/*" class="text-xs w-full"/>
+        <label class="flex items-center gap-2 text-xs" title="Décocher pour retirer du site et de l'app">
+          <input type="checkbox" name="est_visible_portail" {% if m.est_visible_portail %}checked{% endif %} class="rounded"/>
+          Visible site + mobile
+        </label>
+        <div class="flex gap-2 items-center">
+          <button type="submit" class="SGHI-btn SGHI-btn-outline text-xs py-1.5">Mettre à jour</button>
+        </div>
+      </form>
+      <form method="post" onsubmit="return confirm('Retirer ce médecin ?')" class="pt-1">{% csrf_token %}
+        <input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ m.id }}"/>
+        <button type="submit" class="text-error text-xs font-medium">Supprimer du registre</button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <p class="col-span-3 text-center py-12 text-muted">Aucun médecin enregistré — ajoutez le corps médical.</p>
+  {% endfor %}
+</div>
+{% endblock %}

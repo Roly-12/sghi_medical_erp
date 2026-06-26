@@ -1,0 +1,47 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Django: runserver",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\backend\\sghi\\manage.py",
+      "args": [
+        "runserver"
+      ],
+      "django": true,
+      "cwd": "${workspaceFolder}\\backend\\sghi",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Django: pytest current file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": [
+        "${file}",
+        "-q"
+      ],
+      "cwd": "${workspaceFolder}\\backend\\sghi",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Frontend: Vite dev",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev:clean",
+      "cwd": "${workspaceFolder}\\frontend"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack: Django + Vite",
+      "configurations": [
+        "Django: runserver",
+        "Frontend: Vite dev"
+      ]
+    }
+  ]
+}

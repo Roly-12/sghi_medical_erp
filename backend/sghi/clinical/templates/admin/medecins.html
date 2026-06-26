@@ -1,0 +1,141 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Annuaire des médecins — {{ site.nom_site }}{% endblock %}
+{% block page_title %}Annuaire des médecins{% endblock %}
+{% block page_actions %}
+<a href="{% url 'manage:print_medecins' %}" target="_blank" class="SGHI-btn SGHI-btn-print">
+  <span class="material-symbols-outlined">print</span> Imprimer l'annuaire
+</a>
+<button type="button" onclick="document.getElementById('form-create').classList.toggle('hidden')" class="SGHI-btn SGHI-btn-primary">
+  <span class="material-symbols-outlined">person_add</span> Nouveau médecin
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Formulaire de création -->
+<div id="form-create" class="hidden no-print SGHI-card p-6 mb-6">
+  <h3 class="font-semibold mb-4">Ajouter un médecin</h3>
+  <form method="post" enctype="multipart/form-data" class="grid md:grid-cols-2 gap-4">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    
+    <div>
+      <label class="text-sm text-sghi-muted">Nom</label>
+      <input name="nom" placeholder="Nom *" required class="border border-border rounded-lg px-3 py-2 text-sm w-full"/>
+    </div>
+    <div>
+      <label class="text-sm text-sghi-muted">Prénom</label>
+      <input name="prenom" placeholder="Prénom *" required class="border border-border rounded-lg px-3 py-2 text-sm w-full"/>
+    </div>
+    <div>
+      <label class="text-sm text-sghi-muted">Email</label>
+      <input name="email" type="email" placeholder="Email *" required class="border border-border rounded-lg px-3 py-2 text-sm w-full"/>
+    </div>
+    <div>
+      <label class="text-sm text-sghi-muted">Mot de passe</label>
+      <input name="password" type="password" placeholder="Mot de passe *" required class="border border-border rounded-lg px-3 py-2 text-sm w-full"/>
+    </div>
+    <div>
+      <label class="text-sm text-sghi-muted">Spécialité</label>
+      <input name="specialite" placeholder="Spécialité *" required class="border border-border rounded-lg px-3 py-2 text-sm w-full"/>
+    </div>
+    <div>
+      <label class="text-sm text-sghi-muted">Téléphone</label>
+      <input name="telephone" placeholder="Téléphone *" required class="border border-border rounded-lg px-3 py-2 text-sm w-full"/>
+    </div>
+    <div>
+      <label class="text-sm text-sghi-muted">N° Ordre professionnel</label>
+      <input name="numero_ordre" placeholder="N° Ordre" class="border border-border rounded-lg px-3 py-2 text-sm w-full"/>
+    </div>
+    <div>
+      <label class="text-sm text-sghi-muted">Photo</label>
+      <input name="photo" type="file" accept="image/*" class="border border-border rounded-lg px-3 py-2 text-sm w-full"/>
+    </div>
+    <div class="md:col-span-2 flex items-center gap-4">
+      <label class="text-sm text-sghi-muted flex items-center gap-2">
+        <input name="est_visible_portail" type="checkbox" checked class="rounded"/>
+        Visible sur le portail patient
+      </label>
+    </div>
+    <button type="submit" class="md:col-span-2 SGHI-btn SGHI-btn-primary justify-center">Créer le médecin</button>
+  </form>
+</div>
+
+<!-- Liste des médecins -->
+<div class="SGHI-card overflow-hidden print-area">
+  <div class="overflow-x-auto">
+    <table class="SGHI-table">
+      <thead>
+        <tr>
+          <th>Photo</th>
+          <th>Nom complet</th>
+          <th>Spécialité</th>
+          <th>Téléphone</th>
+          <th>Email</th>
+          <th>Visible</th>
+          <th class="no-print">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in medecins %}
+        <tr>
+          <td class="py-2">
+            <div class="w-12 h-12 rounded-full bg-sghi-teal-soft flex items-center justify-center overflow-hidden">
+              {% if m.photo %}
+                <img src="{{ m.photo.url }}" alt="{{ m.user.last_name }}" class="w-full h-full object-cover"/>
+              {% else %}
+                <span class="material-symbols-outlined text-sghi-teal text-2xl">person</span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            <form method="post" enctype="multipart/form-data" class="no-print grid grid-cols-2 gap-2 max-w-lg">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="update"/>
+              <input type="hidden" name="id" value="{{ m.id }}"/>
+              <input name="nom" value="{{ m.user.last_name }}" class="border border-border rounded px-2 py-1.5 text-sm col-span-2"/>
+              <input name="prenom" value="{{ m.user.first_name }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+              <input name="specialite" value="{{ m.specialite }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+              <input name="telephone" value="{{ m.telephone }}" class="border border-border rounded px-2 py-1.5 text-sm"/>
+              <input name="email" value="{{ m.email }}" class="border border-border rounded px-2 py-1.5 text-sm col-span-2"/>
+              <input name="numero_ordre" value="{{ m.numero_ordre }}" class="border border-border rounded px-2 py-1.5 text-sm col-span-2"/>
+              <div class="col-span-2">
+                <label class="text-xs text-sghi-muted">Photo</label>
+                <input name="photo" type="file" accept="image/*" class="border border-border rounded px-2 py-1 text-sm w-full"/>
+              </div>
+              <div class="col-span-2 flex items-center gap-4">
+                <label class="text-sm flex items-center gap-2">
+                  <input name="est_visible_portail" type="checkbox" {% if m.est_visible_portail %}checked{% endif %} class="rounded"/>
+                  Visible sur le portail
+                </label>
+              </div>
+              <button type="submit" class="col-span-2 text-left text-xs text-accent font-semibold">Enregistrer</button>
+            </form>
+            <span class="hidden print:inline">{{ m.user.last_name }} {{ m.user.first_name }} — {{ m.specialite }}</span>
+          </td>
+          <td class="text-sm">{{ m.specialite }}</td>
+          <td class="text-sm">{{ m.telephone }}</td>
+          <td class="text-sm">{{ m.email }}</td>
+          <td class="text-center">
+            {% if m.est_visible_portail %}
+              <span class="text-green-600">✅</span>
+            {% else %}
+              <span class="text-red-600">❌</span>
+            {% endif %}
+          </td>
+          <td class="no-print">
+            <form method="post" onsubmit="return confirm('Supprimer ce médecin ?')">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete"/>
+              <input type="hidden" name="id" value="{{ m.id }}"/>
+              <button class="text-error text-xs">Supprimer</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-10 text-muted">Aucun médecin enregistré</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

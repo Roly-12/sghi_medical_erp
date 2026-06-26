@@ -1,0 +1,54 @@
+name: CI SGHI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    defaults:
+      run:
+        working-directory: backend/sghi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          pip install -r ../requirements.txt
+      - name: Migrate
+        env:
+          DB_ENGINE: sqlite
+          REDIS_URL: redis://localhost:6379/0
+        run: python manage.py migrate --noinput
+      - name: Django check
+        env:
+          DB_ENGINE: sqlite
+          REDIS_URL: redis://localhost:6379/0
+        run: python manage.py check
+      - name: Pytest
+        env:
+          DB_ENGINE: sqlite
+          REDIS_URL: redis://localhost:6379/0
+        run: pytest clinical/tests.py clinical/tests_extended.py clinical/tests_auth_security.py clinical/tests_hl7_agenda.py billing/tests.py laboratory/tests.py pharmacy/tests.py rh/tests.py -q --tb=short
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm run build

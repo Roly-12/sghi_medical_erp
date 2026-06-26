@@ -1,0 +1,140 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Agenda — {{ site.nom_site }}{% endblock %}
+{% block page_title %}Agenda des consultations{% endblock %}
+{% block page_actions %}
+<a href="{% url 'manage:print_rendez_vous' %}" target="_blank" class="SGHI-btn SGHI-btn-print">
+  <span class="material-symbols-outlined">print</span> Planning du jour
+</a>
+<button type="button" onclick="document.getElementById('new-rdv').classList.toggle('hidden')" class="SGHI-btn SGHI-btn-primary">
+  <span class="material-symbols-outlined">event</span> Planifier RDV
+</button>
+{% endblock %}
+{% block extra_head %}
+<style>
+  .rdv-badge { display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em }
+  .rdv-DEMANDE { background:#fef3c7;color:#b45309 }
+  .rdv-CONFIRME { background:#dcfce7;color:#15803d }
+  .rdv-ANNULE { background:#fee2e2;color:#b91c1c }
+  .rdv-TERMINE { background:#f1f5f9;color:#475569 }
+  .rdv-actions { display:flex;flex-wrap:wrap;gap:6px;align-items:center }
+  .rdv-btn { display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:600;border:none;cursor:pointer;transition:opacity .15s }
+  .rdv-btn:hover { opacity:.88 }
+  .rdv-btn-confirm { background:#15803d;color:#fff }
+  .rdv-btn-wait { background:#fef3c7;color:#b45309;border:1px solid #fcd34d }
+  .rdv-btn-cancel { background:#fee2e2;color:#b91c1c;border:1px solid #fecaca }
+  .rdv-btn-move { background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd }
+  .rdv-btn-done { background:#f1f5f9;color:#475569;border:1px solid #e2e8f0 }
+  .modal-bg { display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:50;align-items:center;justify-content:center }
+  .modal-bg.open { display:flex }
+</style>
+{% endblock %}
+{% block content %}
+<div id="new-rdv" class="hidden no-print SGHI-card p-6 mb-6">
+  <h3 class="font-semibold mb-3">Prise de rendez-vous — accueil</h3>
+  <form method="post" class="grid md:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <select name="patient_id" required class="border border-border rounded-lg px-3 py-2">
+      {% for p in patients %}<option value="{{ p.id }}">{{ p.nom }} {{ p.prenom }}</option>{% endfor %}
+    </select>
+    <select name="medecin_id" required class="border border-border rounded-lg px-3 py-2">
+      {% for m in medecins %}<option value="{{ m.id }}">Dr {{ m.user.last_name }} — {{ m.specialite }}</option>{% endfor %}
+    </select>
+    <input name="date_heure" type="datetime-local" required class="border border-border rounded-lg px-3 py-2"/>
+    <input name="motif" placeholder="Motif de consultation" class="border border-border rounded-lg px-3 py-2"/>
+    <button class="lg:col-span-4 SGHI-btn SGHI-btn-primary justify-center">Confirmer le RDV (email patient)</button>
+  </form>
+</div>
+
+<div class="SGHI-card overflow-hidden">
+  <table class="SGHI-table">
+    <thead><tr>
+      <th>Date / heure</th><th>Patient</th><th>Médecin</th><th>Statut</th><th class="no-print" style="min-width:280px">Actions</th>
+    </tr></thead>
+    <tbody>
+      {% for r in rendez_vous %}
+      <tr>
+        <td class="font-medium">{{ r.date_heure|date:"d/m/Y H:i" }}</td>
+        <td>{{ r.patient.nom }} {{ r.patient.prenom }}<br><span class="text-muted text-xs">{{ r.patient.email|default:"—" }}</span></td>
+        <td>Dr {{ r.medecin.user.last_name }} <span class="text-muted text-xs">({{ r.medecin.specialite }})</span></td>
+        <td>
+          <span class="rdv-badge rdv-{{ r.statut }}">{{ r.get_statut_display }}</span>
+        </td>
+        <td class="no-print">
+          <div class="rdv-actions">
+            {% if r.statut != 'CONFIRME' and r.statut != 'ANNULE' and r.statut != 'TERMINE' %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="id" value="{{ r.id }}"/>
+              <input type="hidden" name="action" value="confirmer"/>
+              <button type="submit" class="rdv-btn rdv-btn-confirm" title="Confirmer">
+                <span class="material-symbols-outlined" style="font-size:14px">check_circle</span> Confirmer
+              </button>
+            </form>
+            {% endif %}
+            {% if r.statut != 'DEMANDE' and r.statut != 'ANNULE' and r.statut != 'TERMINE' %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="id" value="{{ r.id }}"/>
+              <input type="hidden" name="action" value="attente"/>
+              <button type="submit" class="rdv-btn rdv-btn-wait">
+                <span class="material-symbols-outlined" style="font-size:14px">hourglass_top</span> Attente
+              </button>
+            </form>
+            {% endif %}
+            {% if r.statut != 'ANNULE' and r.statut != 'TERMINE' %}
+            <button type="button" class="rdv-btn rdv-btn-move" data-dt="{{ r.date_heure|date:'Y-m-d' }}T{{ r.date_heure|date:'H:i' }}" onclick="openDecale({{ r.id }}, this.dataset.dt)">
+              <span class="material-symbols-outlined" style="font-size:14px">schedule</span> Décaler
+            </button>
+            {% endif %}
+            {% if r.statut == 'CONFIRME' %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="id" value="{{ r.id }}"/>
+              <input type="hidden" name="action" value="terminer"/>
+              <button type="submit" class="rdv-btn rdv-btn-done">
+                <span class="material-symbols-outlined" style="font-size:14px">task_alt</span> Terminé
+              </button>
+            </form>
+            {% endif %}
+            {% if r.statut != 'ANNULE' and r.statut != 'TERMINE' %}
+            <form method="post" onsubmit="return confirm('Annuler ce rendez-vous ? Le patient sera notifié par email.')">{% csrf_token %}
+              <input type="hidden" name="id" value="{{ r.id }}"/>
+              <input type="hidden" name="action" value="annuler"/>
+              <button type="submit" class="rdv-btn rdv-btn-cancel">
+                <span class="material-symbols-outlined" style="font-size:14px">cancel</span> Annuler
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="5" class="text-center py-10 text-muted">Aucun rendez-vous planifié</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div id="modal-decale" class="modal-bg no-print">
+  <div class="SGHI-card p-6 w-full max-w-md mx-4">
+    <h3 class="font-semibold text-lg mb-4">Reporter le rendez-vous</h3>
+    <form method="post" id="form-decale">{% csrf_token %}
+      <input type="hidden" name="action" value="decaler"/>
+      <input type="hidden" name="id" id="decale-id"/>
+      <label class="block text-sm font-medium mb-1">Nouvelle date et heure</label>
+      <input name="date_heure" id="decale-dt" type="datetime-local" required class="w-full border border-border rounded-lg px-3 py-2 mb-4"/>
+      <p class="text-xs text-muted mb-4">Un email de confirmation sera envoyé au patient.</p>
+      <div class="flex gap-2 justify-end">
+        <button type="button" onclick="closeDecale()" class="SGHI-btn SGHI-btn-outline">Fermer</button>
+        <button type="submit" class="SGHI-btn SGHI-btn-primary">Confirmer le report</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openDecale(id, isoLocal) {
+  document.getElementById('decale-id').value = id;
+  document.getElementById('decale-dt').value = isoLocal.slice(0, 16);
+  document.getElementById('modal-decale').classList.add('open');
+}
+function closeDecale() {
+  document.getElementById('modal-decale').classList.remove('open');
+}
+</script>
+{% endblock %}

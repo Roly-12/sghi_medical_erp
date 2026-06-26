@@ -1,0 +1,118 @@
+<template>
+  <header class="fixed top-0 left-0 right-0 z-40 h-16 border-b border-sghi-border bg-white/95 backdrop-blur-md">
+    <div class="flex items-center justify-between px-4 md:px-6 h-full">
+      <div class="flex items-center gap-3 min-w-0">
+        <SiteLogo size="sm" variant="light" class="shrink-0 hidden sm:flex" />
+        <div class="hidden sm:block min-w-0">
+          <h1 class="font-display text-base font-bold text-sghi-ink leading-tight truncate">{{ siteSettings.nom_site || 'SGHI Medical' }}</h1>
+          <p class="text-[10px] uppercase tracking-wider text-sghi-sage font-semibold">
+            {{ roleLabel }} · Brazzaville
+          </p>
+        </div>
+      </div>
+
+      <!-- ⬇️ DATE ET HEURE CENTRÉE ⬇️ -->
+      <div class="hidden md:block text-center flex-1">
+        <p class="text-sm font-medium text-sghi-ink">{{ currentDateTime }}</p>
+      </div>
+
+      <button type="button" @click="toggleSidebar" class="lg:hidden p-2 rounded-lg hover:bg-sghi-sand text-sghi-muted">
+        <span class="material-symbols-outlined">menu</span>
+      </button>
+
+      <div class="flex items-center gap-3">
+        <!-- Thème -->
+        <ThemeToggle />
+
+        <router-link v-if="!isPatientUser" to="/notifications" class="relative p-2 rounded-lg hover:bg-sghi-sand text-sghi-muted">
+          <span class="material-symbols-outlined">notifications</span>
+          <span v-if="unreadCount > 0" class="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center">
+            {{ unreadCount }}
+          </span>
+        </router-link>
+
+        <router-link to="/profil" class="relative p-1 rounded-full hover:ring-2 hover:ring-sghi-teal transition" title="Mon profil">
+          <img 
+            v-if="userPhoto" 
+            :src="userPhoto" 
+            :alt="displayName" 
+            class="w-8 h-8 rounded-full object-cover border border-sghi-border"
+          />
+          <span v-else class="material-symbols-outlined text-2xl text-sghi-muted">account_circle</span>
+        </router-link>
+
+        <div class="hidden md:flex flex-col items-end">
+          <span class="text-sm font-semibold text-sghi-ink">{{ displayName }}</span>
+          <span v-if="patientId" class="text-[10px] text-sghi-sage font-mono">{{ patientId }}</span>
+        </div>
+        
+        <button type="button" @click="logout" class="p-2 rounded-lg text-red-500/80 hover:bg-red-50 hover:text-red-600 transition" title="Déconnexion">
+          <span class="material-symbols-outlined">logout</span>
+        </button>
+      </div>
+    </div>
+  </header>
+</template>
+
+<script setup>
+import { ref, inject, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { logout as apiLogout, getMe } from '../api'
+import { performLogout } from '../utils/auth'
+import SiteLogo from './SiteLogo.vue'
+import ThemeToggle from './ThemeToggle.vue'
+import { isPatient, isStaff, getDisplayName, getCurrentUser, getUserRole, getRoleLabel } from '../utils/auth'
+
+const router = useRouter()
+const siteSettings = inject('siteSettings', ref({ nom_site: 'SGHI Medical', logo_url: null }))
+const isPatientUser = computed(() => isPatient() && !isStaff())
+const displayName = computed(() => getDisplayName())
+const roleLabel = computed(() => getRoleLabel(getUserRole()) || (isPatientUser.value ? 'Espace patient' : 'Personnel hospitalier'))
+const unreadCount = ref(0)
+const userPhoto = ref(null)
+const currentDateTime = ref('')
+let interval = null
+
+const patientId = computed(() => {
+  if (!isPatientUser.value) return null
+  const user = getCurrentUser()
+  return user.identifiant || null
+})
+
+const updateDateTime = () => {
+  const now = new Date()
+  currentDateTime.value = now.toLocaleString('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+const loadUserPhoto = async () => {
+  try {
+    const user = await getMe()
+    userPhoto.value = user?.photo || null
+  } catch {
+    userPhoto.value = null
+  }
+}
+
+onMounted(() => {
+  loadUserPhoto()
+  updateDateTime()
+  interval = setInterval(updateDateTime, 10000) // Mise à jour toutes les 10s
+})
+
+onUnmounted(() => {
+  if (interval) clearInterval(interval)
+})
+
+const emit = defineEmits(['toggle-sidebar'])
+const toggleSidebar = () => emit('toggle-sidebar')
+
+const logout = async () => {
+  await performLogout(router, apiLogout)
+}
+</script>

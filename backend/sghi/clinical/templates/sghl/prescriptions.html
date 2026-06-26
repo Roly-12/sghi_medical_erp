@@ -1,0 +1,38 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Prescriptions — SGHI{% endblock %}
+{% block content %}
+<h2 class="text-2xl font-bold mb-4">Prescriptions — CRUD</h2>
+<div class="mb-6 border rounded-xl p-4 bg-white">
+  <form method="post" class="grid md:grid-cols-3 gap-2 text-sm">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <select name="hospitalisation_id" required class="border rounded px-3 py-2">
+      {% for h in hospitalisations_actives %}<option value="{{ h.id }}">{{ h.patient }} — Lit {{ h.lit.numero }}</option>{% endfor %}
+    </select>
+    <select name="medecin_id" required class="border rounded px-3 py-2">
+      {% for m in medecins %}<option value="{{ m.id }}">Dr {{ m.user.last_name }}</option>{% endfor %}
+    </select>
+    <input name="instructions" placeholder="Instructions" class="border rounded px-3 py-2"/>
+    <button class="bg-primary text-white rounded px-4 py-2 md:col-span-3">Créer prescription</button>
+  </form>
+</div>
+<table class="w-full bg-white border rounded-xl text-sm">
+  <thead class="bg-surface-container-low"><tr>
+    <th class="px-4 py-3 text-left">Patient</th><th class="px-4 py-3 text-left">Médecin</th>
+    <th class="px-4 py-3 text-left">Statut</th><th class="px-4 py-3 text-left">Date</th><th class="px-4 py-3">Actions</th>
+  </tr></thead>
+  <tbody>{% for p in prescriptions %}<tr class="border-t">
+    <td class="px-4 py-3">{{ p.hospitalisation.patient }}</td>
+    <td class="px-4 py-3">Dr {{ p.medecin.user.last_name }}</td>
+    <td class="px-4 py-3">{{ p.get_statut_display }}</td>
+    <td class="px-4 py-3">{{ p.date_prescription|date:"d/m/Y H:i" }}</td>
+    <td class="px-4 py-3 flex gap-2">
+      {% if p.statut == 'BROUILLON' %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="valider"/><input type="hidden" name="id" value="{{ p.id }}"/>
+        <button class="text-primary text-xs">Valider</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ p.id }}"/>
+        <button class="text-error text-xs">Suppr.</button></form>
+      {% endif %}
+    </td>
+  </tr>{% empty %}<tr><td colspan="5" class="px-4 py-8 text-center">Aucune prescription</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}

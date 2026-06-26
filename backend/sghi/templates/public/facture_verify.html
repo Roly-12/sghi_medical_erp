@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Facture {{ facture.numero_facture }} — {{ site.nom_site }}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f1f5f9; color: #0f172a; padding: 16px; }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(15,23,42,.08); }
+    .head { background: linear-gradient(135deg, #003b72, #0077b6); color: #fff; padding: 24px; text-align: center; }
+    .head img { max-height: 48px; margin-bottom: 8px; }
+    .head h1 { font-size: 18px; font-weight: 700; }
+    .head p { font-size: 12px; opacity: .85; margin-top: 4px; }
+    .badge { display: inline-block; margin-top: 12px; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.2); font-size: 11px; font-weight: 700; }
+    .body { padding: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; font-size: 13px; }
+    .grid span { color: #64748b; display: block; font-size: 11px; margin-bottom: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 16px 0; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    th { font-size: 10px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    td.num { text-align: right; white-space: nowrap; }
+    .total { text-align: right; font-size: 18px; font-weight: 700; color: #003b72; margin-top: 16px; padding-top: 16px; border-top: 2px solid #e2e8f0; }
+    .reste { text-align: right; color: #b91c1c; font-size: 14px; margin-top: 8px; }
+    .actions { padding: 16px 20px; background: #f8fafc; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .btn { padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; border: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-primary { background: #003b72; color: #fff; }
+    .btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    .footer { text-align: center; font-size: 11px; color: #94a3b8; padding: 16px; }
+    @media print { body { background: #fff; padding: 0; } .actions { display: none; } .card { box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="head">
+        {% if logo_src %}<img src="{{ logo_src }}" alt="{{ site.nom_site }}"/>{% endif %}
+        <h1>{{ site.nom_site|default:"SGHI Medical" }}</h1>
+        <p>Facture vérifiée</p>
+        <span class="badge">{{ facture.get_statut_display }}</span>
+      </div>
+      <div class="body">
+        <p style="font-size: 20px; font-weight: 700; margin-bottom: 16px;">{{ facture.numero_facture }}</p>
+        <div class="grid">
+          <div><span>Patient</span><strong>{{ facture.patient.nom }} {{ facture.patient.prenom }}</strong></div>
+          <div><span>Date d'émission</span><strong>{{ facture.date_creation|date:"d/m/Y" }}</strong></div>
+          <div><span>Échéance</span><strong>{{ facture.date_echeance|date:"d/m/Y" }}</strong></div>
+          {% if commande_id %}<div><span>Commande pharmacie</span><strong>#{{ commande_id }}</strong></div>{% endif %}
+        </div>
+        <table>
+          <thead><tr><th>Description</th><th>Qté</th><th class="num">P.U.</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            {% for l in facture.lignes.all %}
+            <tr>
+              <td>{{ l.description }}</td>
+              <td>{{ l.quantite }}</td>
+              <td class="num">{{ l.prix_unitaire|floatformat:0 }} FCFA</td>
+              <td class="num">{{ l.total|floatformat:0 }} FCFA</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="text-align:center;color:#94a3b8">Aucune ligne</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if facture.reduction_appliquee %}
+        <p style="text-align:right;font-size:13px;color:#64748b">Réduction : −{{ facture.reduction_appliquee|floatformat:0 }} FCFA</p>
+        {% endif %}
+        <p class="total">Total : {{ facture.montant_apres_reduction|floatformat:0 }} FCFA</p>
+        {% if montant_restant > 0 %}
+        <p class="reste">Reste à payer : {{ montant_restant|floatformat:0 }} FCFA</p>
+        {% endif %}
+        {% if facture.paiements.exists %}
+        <p style="margin-top:16px;font-size:13px;font-weight:600">Paiements reçus</p>
+        <ul style="font-size:13px;color:#475569;margin-top:6px;padding-left:18px">
+          {% for p in facture.paiements.all %}
+          <li>{{ p.get_mode_paiement_display }} — {{ p.montant|floatformat:0 }} FCFA ({{ p.date_paiement|date:"d/m/Y" }})</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" onclick="window.print()">Imprimer</button>
+        <a href="/api/billing/factures/{{ facture.id }}/pdf?numero={{ facture.numero_facture|urlencode }}" class="btn btn-outline" target="_blank">Télécharger PDF</a>
+      </div>
+    </div>
+    <p class="footer">{{ site.adresse_siege|default:"" }} — {{ site.telephone_contact|default:"" }}</p>
+  </div>
+</body>
+</html>

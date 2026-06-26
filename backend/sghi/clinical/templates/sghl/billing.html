@@ -1,0 +1,152 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Facturation — {{ site.nom_site }}{% endblock %}
+{% block page_title %}Facturation & encaissements{% endblock %}
+{% block page_actions %}
+<button type="button" onclick="document.getElementById('facturer-commande').classList.toggle('hidden')" class="SGHI-btn SGHI-btn-primary no-print">
+  <span class="material-symbols-outlined">medication</span> Facturer une commande pharmacie
+</button>
+<button type="button" onclick="document.getElementById('new-facture').classList.toggle('hidden')" class="SGHI-btn SGHI-btn-outline no-print">
+  <span class="material-symbols-outlined">add</span> Facture manuelle
+</button>
+{% endblock %}
+{% block extra_head %}
+<style>
+  .cmd-preview { background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-top:12px }
+  .cmd-badge { display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#dcfce7;color:#15803d }
+</style>
+{% endblock %}
+{% block content %}
+
+<!-- Facturer commande pharmacie -->
+<div id="facturer-commande" class="no-print SGHI-card p-6 mb-6 border-2 border-sky-200 bg-sky-50/30">
+  <h3 class="font-semibold text-lg mb-1 text-sky-900">Facturer une commande pharmacie</h3>
+  <p class="text-sm text-muted mb-4">Sélectionnez une commande confirmée — la facture apparaîtra dans l'espace patient</p>
+  <form method="post" id="form-facturer-cmd" class="text-sm">{% csrf_token %}
+    <input type="hidden" name="action" value="commande_facturer"/>
+    <label class="block font-medium mb-1">Commande à facturer *</label>
+    <select name="commande_id" id="select-commande" required class="w-full border border-border rounded-lg px-3 py-2 mb-2 max-w-xl" onchange="previewCommande(this)">
+      <option value="">— Choisir une commande confirmée —</option>
+      {% for c in commandes_a_facturer %}
+      <option value="{{ c.id }}" data-patient="{{ c.patient.nom }} {{ c.patient.prenom }}" data-date="{{ c.created_at|date:'d/m/Y H:i' }}" data-total="{{ c.montant_total|floatformat:0 }}" data-lignes="{% for l in c.lignes.all %}{{ l.produit.nom }} × {{ l.quantite }}{% if not forloop.last %} | {% endif %}{% endfor %}">
+        #{{ c.id }} — {{ c.patient.nom }} {{ c.patient.prenom }} — {{ c.montant_total|floatformat:0 }} FCFA
+      </option>
+      {% endfor %}
+    </select>
+    {% if not commandes_a_facturer %}
+    <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mb-3">
+      Aucune commande confirmée en attente. Confirmez d'abord les commandes dans
+      <a href="{% url 'manage:pharmacy' %}" class="text-primary font-semibold">Pharmacie → Commandes patients</a>.
+    </p>
+    {% endif %}
+    <div id="cmd-preview" class="cmd-preview hidden">
+      <p class="font-semibold" id="pv-patient"></p>
+      <p class="text-xs text-muted mb-2" id="pv-date"></p>
+      <p class="text-sm" id="pv-lignes"></p>
+      <p class="font-bold text-primary mt-2" id="pv-total"></p>
+    </div>
+    <button type="submit" class="SGHI-btn SGHI-btn-primary mt-4" {% if not commandes_a_facturer %}disabled{% endif %}>
+      <span class="material-symbols-outlined">receipt</span> Émettre la facture
+    </button>
+  </form>
+</div>
+
+<!-- Liste commandes en attente (raccourci) -->
+{% if commandes_a_facturer %}
+<div class="SGHI-card overflow-hidden mb-6 no-print">
+  <div class="p-4 border-b font-semibold bg-sky-50 text-sky-900">Commandes en attente de facturation ({{ commandes_a_facturer|length }})</div>
+  <table class="SGHI-table text-sm">
+    <thead><tr><th>#</th><th>Patient</th><th>Date</th><th>Articles</th><th>Total</th><th></th></tr></thead>
+    <tbody>
+      {% for c in commandes_a_facturer %}
+      <tr>
+        <td>{{ c.id }}</td>
+        <td>{{ c.patient.nom }} {{ c.patient.prenom }}</td>
+        <td>{{ c.created_at|date:"d/m/Y H:i" }}</td>
+        <td class="text-xs">{% for l in c.lignes.all %}{{ l.produit.nom }} ×{{ l.quantite }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+        <td class="font-semibold">{{ c.montant_total|floatformat:0 }} FCFA</td>
+        <td>
+          <form method="post" class="inline">{% csrf_token %}
+            <input type="hidden" name="action" value="commande_facturer"/>
+            <input type="hidden" name="commande_id" value="{{ c.id }}"/>
+            <button type="submit" class="text-xs text-accent font-semibold">Facturer →</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div id="new-facture" class="hidden no-print SGHI-card p-6 mb-6">
+  <h3 class="font-semibold mb-3">Facture manuelle — poste secrétariat / caisse</h3>
+  <form method="post" class="grid md:grid-cols-3 gap-3 text-sm">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <select name="patient_id" required class="border border-border rounded-lg px-3 py-2">
+      <option value="">Patient *</option>
+      {% for p in patients %}<option value="{{ p.id }}">{{ p.nom }} {{ p.prenom }}</option>{% endfor %}
+    </select>
+    <input name="description" placeholder="Prestation (consultation, acte…)" class="border border-border rounded-lg px-3 py-2"/>
+    <input name="prix_unitaire" placeholder="Montant FCFA" class="border border-border rounded-lg px-3 py-2"/>
+    <input name="date_echeance" type="date" class="border border-border rounded-lg px-3 py-2"/>
+    <button class="SGHI-btn SGHI-btn-primary">Émettre la facture</button>
+  </form>
+</div>
+
+<div class="SGHI-card overflow-hidden">
+  <table class="SGHI-table">
+    <thead><tr>
+      <th>N° facture</th><th>Patient</th><th>Montant</th><th>Statut</th><th>Paiement</th><th>Documents</th>
+    </tr></thead>
+    <tbody>
+      {% for f in factures %}
+      <tr>
+        <td class="font-mono text-sm">
+          {{ f.numero_facture }}
+          {% if f.commande_pharmacie %}<br><span class="text-xs text-purple-600">Pharmacie #{{ f.commande_pharmacie.id }}</span>{% endif %}
+        </td>
+        <td>{{ f.patient.nom }} {{ f.patient.prenom }}</td>
+        <td class="font-semibold">{{ f.montant_apres_reduction }} FCFA</td>
+        <td><span class="text-xs px-2 py-1 rounded-full bg-slate-100">{{ f.get_statut_display }}</span></td>
+        <td class="no-print">
+          {% if f.statut != 'ANNULEE' and f.statut != 'PAYEE' %}
+          <form method="post" class="flex flex-wrap gap-1">{% csrf_token %}
+            <input type="hidden" name="action" value="paiement"/><input type="hidden" name="facture_id" value="{{ f.id }}"/>
+            <input name="montant" placeholder="Montant" class="border rounded px-2 w-20 text-xs"/>
+            <select name="mode_paiement" class="border rounded text-xs">
+              <option value="ESPECES">Espèces</option><option value="MTN">MTN Money</option><option value="CARTE">Carte</option>
+            </select>
+            <button class="text-xs text-accent font-semibold">Encaisser</button>
+          </form>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <a href="{% url 'manage:print_facture' f.id %}" target="_blank" class="SGHI-btn SGHI-btn-print text-xs py-1 px-2">
+            <span class="material-symbols-outlined" style="font-size:16px">print</span> Facture
+          </a>
+          {% if f.statut != 'ANNULEE' %}
+          <form method="post" class="inline no-print">{% csrf_token %}
+            <input type="hidden" name="action" value="annuler"/><input type="hidden" name="id" value="{{ f.id }}"/>
+            <button class="text-error text-xs ml-2">Annuler</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="6" class="text-center py-10 text-muted">Aucune facture</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+function previewCommande(sel) {
+  const opt = sel.options[sel.selectedIndex];
+  const box = document.getElementById('cmd-preview');
+  if (!opt.value) { box.classList.add('hidden'); return; }
+  document.getElementById('pv-patient').textContent = opt.dataset.patient;
+  document.getElementById('pv-date').textContent = opt.dataset.date;
+  document.getElementById('pv-lignes').textContent = opt.dataset.lignes;
+  document.getElementById('pv-total').textContent = 'Total : ' + opt.dataset.total + ' FCFA';
+  box.classList.remove('hidden');
+}
+</script>
+{% endblock %}

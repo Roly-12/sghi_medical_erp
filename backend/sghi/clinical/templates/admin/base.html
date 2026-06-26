@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html class="light" lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGHI ERP - {% block title %}Dashboard{% endblock %}</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    
+    <!-- Google Fonts Premium -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100;14..32,200;14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800;14..32,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100,0;200,0;300,0;400,0;500,0;600,0;700,1&display=swap" rel="stylesheet">
+    
+    <!-- AOS Animations -->
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "surface-container-low": "#f3f3fa",
+                        "surface-container": "#ededf4",
+                        "inverse-surface": "#2e3036",
+                        "surface-variant": "#e1e2e9",
+                        "outline-variant": "#c2c6d3",
+                        "secondary": "#526069",
+                        "inverse-on-surface": "#f0f0f7",
+                        "tertiary-fixed": "#ffdbca",
+                        "error": "#ba1a1a",
+                        "primary": "#003b72",
+                        "on-primary": "#ffffff",
+                        "error-container": "#ffdad6",
+                        "inverse-primary": "#a6c8ff",
+                        "on-secondary-fixed-variant": "#3b4951",
+                        "surface-container-high": "#e7e8ef",
+                        "on-primary-fixed": "#001c3b",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed-dim": "#a6c8ff",
+                        "surface-dim": "#d9dae0",
+                        "secondary-fixed": "#d6e5ef",
+                        "primary-container": "#00529b",
+                        "surface-container-highest": "#e1e2e9",
+                        "primary-fixed": "#d5e3ff",
+                        "on-primary-container": "#a5c7ff",
+                        "on-surface-variant": "#424751",
+                        "surface": "#f9f9ff",
+                        "secondary-fixed-dim": "#bac9d3",
+                        "on-error": "#ffffff",
+                        "background": "#f9f9ff",
+                        "surface-tint": "#1d5fa8",
+                        "outline": "#727782",
+                        "tertiary": "#642a00",
+                    },
+                    fontFamily: {
+                        'inter': ['Inter', 'sans-serif'],
+                        'jakarta': ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                        'glow': 'glow 2s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        },
+                        glow: {
+                            '0%, 100%': { boxShadow: '0 0 5px rgba(0, 59, 114, 0.3)' },
+                            '50%': { boxShadow: '0 0 20px rgba(0, 59, 114, 0.6)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            display: inline-flex;
+            vertical-align: middle;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7ff 0%, #eef2ff 100%);
+        }
+        
+        /* Glassmorphism effect */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        /* Gradient text */
+        .gradient-text {
+            background: linear-gradient(135deg, #003b72 0%, #1d5fa8 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        
+        /* Hover card effect */
+        .hover-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .hover-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -12px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        
+        /* Stats card glow */
+        .stat-glow {
+            transition: all 0.3s;
+        }
+        
+        .stat-glow:hover {
+            box-shadow: 0 0 25px rgba(0, 59, 114, 0.15);
+        }
+    </style>
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="bg-background text-on-surface">
+
+<!-- Top Navigation Bar -->
+<header class="fixed top-0 w-full z-50 bg-primary shadow-xl">
+    <div class="h-16 flex justify-between items-center px-6">
+        <!-- Logo -->
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+                <span class="material-symbols-outlined text-white text-2xl">health_and_safety</span>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-white tracking-tight">SGHI</h1>
+                <p class="text-[10px] text-white/70">Système Hospitalier Intégré</p>
+            </div>
+        </div>
+        
+        <!-- Search Bar -->
+        <div class="hidden lg:flex items-center bg-white/10 rounded-full px-4 py-2 w-96">
+            <span class="material-symbols-outlined text-white/60 text-xl">search</span>
+            <input type="text" placeholder="Rechercher patient, dossier..." class="bg-transparent border-none text-white placeholder-white/50 px-3 w-full focus:outline-none text-sm">
+            <span class="material-symbols-outlined text-white/60 text-xl">keyboard_command_key</span>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <span class="text-sm text-muted" id="currentDateTime">
+                {{ now|date:"d/m/Y H:i" }}
+            </span>
+        </div>
+        
+        <!-- User Menu -->
+        <div class="flex items-center gap-4">
+            <button class="relative p-2 hover:bg-white/10 rounded-full transition">
+                <span class="material-symbols-outlined text-white">notifications</span>
+                <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+            </button>
+            <button class="p-2 hover:bg-white/10 rounded-full transition">
+                <span class="material-symbols-outlined text-white">settings</span>
+            </button>
+            <div class="flex items-center gap-3 ml-2 cursor-pointer hover:bg-white/10 px-3 py-1.5 rounded-full transition">
+                <div class="w-9 h-9 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center">
+                    <span class="text-white text-sm font-bold">{{ user.username|slice:":1"|upper }}</span>
+                </div>
+                <div class="hidden sm:block">
+                    <p class="text-white text-sm font-semibold">Dr. {{ user.username }}</p>
+                    <p class="text-white/60 text-xs">Administrateur</p>
+                </div>
+                <a href="{% url 'logout' %}" class="ml-2">
+                    <span class="material-symbols-outlined text-white/70 hover:text-white">logout</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- Sidebar -->
+<aside class="fixed left-0 top-16 h-[calc(100vh-64px)] w-72 bg-surface shadow-xl border-r border-outline-variant hidden lg:flex flex-col">
+    <!-- Navigation -->
+    <nav class="flex-1 py-6 px-4 space-y-1">
+        <a href="{% url 'dashboard' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 {% if request.resolver_match.url_name == 'dashboard' %}bg-primary text-white shadow-lg{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
+            <span class="material-symbols-outlined">dashboard</span>
+            <span class="text-sm font-medium">Tableau de bord</span>
+        </a>
+        
+        <a href="{% url 'patient_list' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 {% if request.resolver_match.url_name == 'patient_list' %}bg-primary text-white shadow-lg{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
+            <span class="material-symbols-outlined">groups</span>
+            <span class="text-sm font-medium">Patients</span>
+            <span class="ml-auto text-xs bg-primary/10 text-primary px-2 py-1 rounded-full">{{ total_patients|default:0 }}</span>
+        </a>
+        
+        <a href="{% url 'medecin_list' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-on-surface-variant hover:bg-surface-container-high">
+            <span class="material-symbols-outlined">badge</span>
+            <span class="text-sm font-medium">Médecins</span>
+        </a>
+        
+        <a href="{% url 'lit_list' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-on-surface-variant hover:bg-surface-container-high">
+            <span class="material-symbols-outlined">bed</span>
+            <span class="text-sm font-medium">Gestion des lits</span>
+        </a>
+        
+        <a href="{% url 'hospitalisation_list' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-on-surface-variant hover:bg-surface-container-high">
+            <span class="material-symbols-outlined">local_hospital</span>
+            <span class="text-sm font-medium">Hospitalisations</span>
+        </a>
+        
+        <div class="border-t border-outline-variant my-4"></div>
+        
+        <a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-on-surface-variant hover:bg-surface-container-high">
+            <span class="material-symbols-outlined">analytics</span>
+            <span class="text-sm font-medium">Rapports</span>
+        </a>
+
+        <a href="{% url 'parametres' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-on-surface-variant hover:bg-surface-container-high">
+            <span class="material-symbols-outlined">settings</span>
+            <span class="text-sm font-medium">Paramètres</span>
+        </a>
+        
+        <a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-on-surface-variant hover:bg-surface-container-high">
+            <span class="material-symbols-outlined">pharmacy</span>
+            <span class="text-sm font-medium">Pharmacie</span>
+        </a>
+        
+        <a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-on-surface-variant hover:bg-surface-container-high">
+            <span class="material-symbols-outlined">science</span>
+            <span class="text-sm font-medium">Laboratoire</span>
+        </a>
+    </nav>
+    
+    <!-- Storage Info -->
+    <div class="p-4 border-t border-outline-variant">
+        <div class="bg-primary-fixed p-4 rounded-xl">
+            <div class="flex items-center justify-between mb-2">
+                <p class="text-xs font-medium text-on-primary-fixed">Stockage</p>
+                <span class="text-xs text-on-primary-fixed">74%</span>
+            </div>
+            <div class="h-1.5 w-full bg-on-primary-fixed/20 rounded-full">
+                <div class="h-1.5 bg-primary rounded-full w-3/4"></div>
+            </div>
+            <p class="text-xs text-on-primary-fixed/70 mt-2">Base de données sécurisée</p>
+        </div>
+    </div>
+</aside>
+
+<!-- Main Content -->
+<main class="lg:ml-72 mt-16 p-6 min-h-screen">
+    <div class="max-w-full">
+        {% block content %}{% endblock %}
+    </div>
+</main>
+
+<script>
+    AOS.init({
+        duration: 800,
+        once: true,
+        offset: 50
+    });
+</script>
+<script>
+  function updateDateTime() {
+    const now = new Date();
+    const options = { 
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    };
+    document.getElementById('currentDateTime').textContent = now.toLocaleDateString('fr-FR', options);
+  }
+  updateDateTime();
+  setInterval(updateDateTime, 1000);
+</script>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

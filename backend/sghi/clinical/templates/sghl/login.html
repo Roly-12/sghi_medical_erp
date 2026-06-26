@@ -1,0 +1,31 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Connexion — SGHI{% endblock %}
+{% block content %}
+<div class="min-h-[70vh] flex items-center justify-center">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 w-full max-w-md shadow-sm">
+    <div class="text-center mb-6">
+      <div class="w-14 h-14 bg-primary rounded-lg flex items-center justify-center mx-auto mb-3">
+        <span class="material-symbols-outlined text-on-primary text-3xl">local_hospital</span>
+      </div>
+      <h1 class="text-xl font-bold text-primary">SGHI Management</h1>
+      <p class="text-sm text-on-surface-variant">Interface backend — personnel autorisé</p>
+    </div>
+    {% if error %}<p class="mb-4 p-3 bg-error-container text-error rounded-lg text-sm">{{ error }}</p>{% endif %}
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <div>
+        <label class="text-sm font-medium">Email / identifiant</label>
+        <input name="username" type="text" required class="mt-1 w-full border border-outline-variant rounded-lg px-3 py-2" placeholder="admin@sghi.local"/>
+      </div>
+      <div>
+        <label class="text-sm font-medium">Mot de passe</label>
+        <input name="password" type="password" required class="mt-1 w-full border border-outline-variant rounded-lg px-3 py-2"/>
+      </div>
+      <button type="submit" class="w-full bg-primary text-on-primary py-2.5 rounded-lg font-semibold">Se connecter</button>
+    </form>
+    <p class="mt-4 text-center text-xs text-on-surface-variant">
+      Patients : <a href="{{ frontend_url }}/login" class="text-primary underline">Application publique</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

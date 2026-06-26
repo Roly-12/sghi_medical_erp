@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <title>Liste patients — {{ site.nom_site }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 11px; padding: 20px; color: #1e293b; }
+    h1 { font-size: 16px; color: #0c4a6e; border-bottom: 2px solid #0c4a6e; padding-bottom: 8px; }
+    .sub { color: #64748b; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    th { background: #f1f5f9; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body onload="window.print()">
+  <div class="no-print" style="margin-bottom:12px">
+    <button onclick="window.print()">Imprimer</button>
+  </div>
+  <h1>{{ site.nom_site|default:"SGHI" }} — Registre patients</h1>
+  <p class="sub">Édité le {% now "d/m/Y à H:i" %} par {{ printed_by }} — {{ patients|length }} dossier(s)</p>
+  <table>
+    <thead><tr><th>#</th><th>Nom</th><th>Prénom</th><th>Téléphone</th><th>Email</th><th>Inscrit le</th></tr></thead>
+    <tbody>
+      {% for p in patients %}
+      <tr><td>{{ p.id }}</td><td>{{ p.nom }}</td><td>{{ p.prenom }}</td><td>{{ p.telephone }}</td><td>{{ p.email|default:"—" }}</td><td>{{ p.created_at|date:"d/m/Y" }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

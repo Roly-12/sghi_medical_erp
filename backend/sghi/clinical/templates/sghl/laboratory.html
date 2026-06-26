@@ -1,0 +1,45 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Laboratoire — SGHI{% endblock %}
+{% block content %}
+<h2 class="text-2xl font-bold mb-4">Laboratoire — CRUD workflow</h2>
+<div class="mb-6 border rounded-xl p-4 bg-white">
+  <h3 class="font-semibold mb-2">Prescrire un examen</h3>
+  <form method="post" class="grid md:grid-cols-4 gap-2 text-sm">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <select name="patient_id" required class="border rounded px-2 py-1">
+      {% for p in patients %}<option value="{{ p.id }}">{{ p.nom }} {{ p.prenom }}</option>{% endfor %}
+    </select>
+    <select name="medecin_id" required class="border rounded px-2 py-1">
+      {% for m in medecins %}<option value="{{ m.id }}">Dr {{ m.user.last_name }}</option>{% endfor %}
+    </select>
+    <select name="type_examen_id" required class="border rounded px-2 py-1">
+      {% for t in types_examen %}<option value="{{ t.id }}">{{ t.nom }} ({{ t.prix }} FCFA)</option>{% endfor %}
+    </select>
+    <button class="bg-primary text-white rounded px-4 py-1">Prescrire</button>
+  </form>
+</div>
+<table class="w-full bg-white border rounded-xl text-sm">
+  <thead class="bg-surface-container-low"><tr>
+    <th class="px-4 py-3 text-left">Patient</th><th class="px-4 py-3 text-left">Examen</th>
+    <th class="px-4 py-3 text-left">Statut</th><th class="px-4 py-3 text-left">Workflow</th>
+  </tr></thead>
+  <tbody>{% for e in examens %}<tr class="border-t">
+    <td class="px-4 py-3">{{ e.patient }}</td>
+    <td class="px-4 py-3">{{ e.type_examen.nom }}</td>
+    <td class="px-4 py-3">{{ e.get_statut_display }}</td>
+    <td class="px-4 py-3 space-y-1">
+      {% if e.statut == 'PRESCRIT' %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="prelevement"/><input type="hidden" name="id" value="{{ e.id }}"/>
+        <button class="text-xs text-primary">Prélèvement</button></form>
+      {% elif e.statut == 'EN_COURS' or e.statut == 'ANALYSE' %}
+      <form method="post" class="flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="resultat"/><input type="hidden" name="id" value="{{ e.id }}"/>
+        <input name="resultat" placeholder="Résultat" required class="border rounded px-1 text-xs flex-1"/>
+        <button class="text-xs bg-secondary text-white px-2 rounded">Valider</button></form>
+      {% elif e.statut == 'VALIDE' %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="publier"/><input type="hidden" name="id" value="{{ e.id }}"/>
+        <button class="text-xs text-primary">Publier au patient</button></form>
+      {% else %}—{% endif %}
+    </td>
+  </tr>{% empty %}<tr><td colspan="4" class="px-4 py-8 text-center">Aucun examen — créez des types via admin Django ou seed</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}

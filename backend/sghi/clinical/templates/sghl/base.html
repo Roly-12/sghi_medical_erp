@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}{{ site.nom_site|default:"SGHI Medical" }}{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#0d5c52', 'primary-light': '#14a892', 'on-primary': '#ffffff',
+            secondary: '#0a4a42', accent: '#c4784a',
+            error: '#b91c1c', success: '#15803d',
+            surface: '#faf8f4', 'surface-card': '#ffffff',
+            border: '#e2dcd2', muted: '#4a5f5a', ink: '#0f1f1c',
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'DM Sans', sans-serif; color: #0f1f1c; background: #faf8f4; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; font-size: 20px; }
+    .SGHI-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .SGHI-table thead th { background: #f8fafc; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #64748b; font-weight: 600; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    .SGHI-table tbody td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; font-size: 14px; vertical-align: middle; }
+    .SGHI-table tbody tr:hover { background: #f8fafc; }
+    .SGHI-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+    .SGHI-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: all .15s; }
+    .SGHI-btn-primary { background: #0d5c52; color: #fff; }
+    .SGHI-btn-primary:hover { background: #14a892; }
+    .SGHI-btn-outline { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+    .SGHI-btn-outline:hover { background: #f8fafc; }
+    .SGHI-btn-print { border: 1px solid #0c4a6e; color: #0c4a6e; background: #fff; }
+    .nav-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #475569; }
+    .nav-link:hover { background: #e2e8f0; color: #0c4a6e; }
+    .nav-link.active { background: #0d5c52; color: #fff; }
+    .nav-sublink { display: block; padding: 6px 12px 6px 36px; font-size: 12px; color: #64748b; border-radius: 6px; }
+    .nav-sublink:hover { color: #0c4a6e; background: #f1f5f9; }
+    @media print {
+      .no-print, aside, header.app-header, footer.app-footer { display: none !important; }
+      main { overflow: visible !important; height: auto !important; }
+      body { background: #fff !important; }
+      .print-area { padding: 0 !important; }
+      .SGHI-card { box-shadow: none; border: none; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-surface flex h-screen overflow-hidden">
+  <aside class="no-print hidden lg:flex flex-col w-[260px] bg-white border-r border-border shrink-0">
+    <div class="p-6 border-b border-border">
+      <div class="flex flex-col items-center text-center gap-4">
+        {% if site.logo %}
+        <img src="{{ site.logo.url }}" alt="Logo {{ site.nom_site }}" class="w-28 h-28 max-h-32 object-contain rounded-xl border border-border bg-white p-2 shadow-sm"/>
+        {% else %}
+        <div class="w-28 h-28 bg-primary rounded-2xl flex items-center justify-center shadow-sm">
+          <span class="material-symbols-outlined text-white text-5xl">local_hospital</span>
+        </div>
+        {% endif %}
+        <div class="min-w-0 w-full">
+          <p class="font-bold text-primary text-base truncate">{{ site.nom_site|default:"SGHI Medical" }}</p>
+          <p class="text-[10px] uppercase tracking-widest text-muted mt-1">CHU · Brazzaville</p>
+          <p class="text-[10px] text-muted">République du Congo</p>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 p-3 space-y-0.5 overflow-y-auto">
+      {% with nav=active_nav|default:'' role=user_role|default:'' %}
+      <a href="{% url 'manage:dashboard' %}" class="nav-link {% if nav == 'dashboard' %}active{% endif %}">
+        <span class="material-symbols-outlined">dashboard</span> Tableau de bord
+      </a>
+      {% if role == 'SECRETAIRE' or role == 'ADMIN' or role == 'SUPER_ADMIN' or not role or role == 'MEDECIN' or role == 'INFIRMIER' %}
+      <a href="{% url 'manage:patients' %}" class="nav-link {% if nav == 'clinical' %}active{% endif %}">
+        <span class="material-symbols-outlined">groups</span> Accueil & patients
+      </a>
+      <a href="{% url 'manage:rendez_vous' %}" class="nav-sublink">→ Agenda / RDV</a>
+      <a href="{% url 'manage:medecins' %}" class="nav-sublink">→ Annuaire médecins</a>
+      {% endif %}
+      {% if role != 'SECRETAIRE' %}
+      <a href="{% url 'manage:laboratory' %}" class="nav-link {% if nav == 'laboratory' %}active{% endif %}">
+        <span class="material-symbols-outlined">biotech</span> Laboratoire
+      </a>
+      <a href="{% url 'manage:pharmacy' %}" class="nav-link {% if nav == 'pharmacy' %}active{% endif %}">
+        <span class="material-symbols-outlined">medication</span> Pharmacie
+      </a>
+      {% endif %}
+      <a href="{% url 'manage:billing' %}" class="nav-link {% if nav == 'administration' and request.resolver_match.url_name == 'billing' %}active{% elif nav == 'administration' %}active{% endif %}">
+        <span class="material-symbols-outlined">receipt_long</span> Facturation
+      </a>
+      <a href="{% url 'manage:administration' %}" class="nav-link {% if nav == 'administration' and request.resolver_match.url_name == 'administration' %}active{% endif %}">
+        <span class="material-symbols-outlined">admin_panel_settings</span> Administration
+      </a>
+      {% endwith %}
+    </nav>
+    <div class="p-3 border-t border-border space-y-1">
+      <a href="{% url 'manage:hospitalisations' %}" class="SGHI-btn SGHI-btn-primary w-full justify-center no-print">
+        <span class="material-symbols-outlined">emergency</span> Admission
+      </a>
+      <a href="{% url 'manage:settings' %}" class="nav-link text-sm"><span class="material-symbols-outlined">settings</span> Paramètres</a>
+      <a href="{% url 'manage:logout' %}" class="nav-link text-sm text-error"><span class="material-symbols-outlined">logout</span> Déconnexion</a>
+    </div>
+  </aside>
+
+  <main class="flex-1 flex flex-col overflow-hidden min-w-0">
+    <header class="app-header no-print flex items-center justify-between px-6 h-[60px] bg-white border-b border-border shrink-0">
+      <div>
+        {% block page_header %}
+        <h1 class="text-lg font-semibold text-ink">{% block page_title %}SGHI{% endblock %}</h1>
+        {% endblock %}
+      </div>
+      <div class="flex items-center gap-3">
+        {% block page_actions %}{% endblock %}
+        <div class="text-right hidden sm:block">
+          <p class="text-sm font-medium">{{ request.user.get_full_name|default:request.user.username }}</p>
+          <p class="text-[11px] text-muted">{{ user_role|default:"Personnel" }}</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-1 overflow-y-auto print-area p-6 lg:p-8">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="no-print mb-4 px-4 py-3 rounded-lg text-sm {% if message.tags == 'error' %}bg-red-50 text-error border border-red-200{% else %}bg-sky-50 text-primary border border-sky-200{% endif %}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+
+    <footer class="app-footer no-print h-9 bg-ink text-slate-300 px-6 flex items-center justify-between text-[11px] shrink-0">
+      <span>Système opérationnel</span>
+      <span>{% now "d/m/Y H:i" %} — Brazzaville, Congo</span>
+    </footer>
+  </main>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

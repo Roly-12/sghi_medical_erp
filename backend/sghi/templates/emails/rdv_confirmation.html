@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><body style="font-family:Arial,sans-serif;color:#0f172a">
+  <h2 style="color:#0c4a6e">Confirmation de rendez-vous</h2>
+  <p>Bonjour {{ patient.prenom }} {{ patient.nom }},</p>
+  <p>Votre rendez-vous a bien été enregistré :</p>
+  <ul>
+    <li><strong>Médecin :</strong> Dr {{ medecin.user.last_name }} {{ medecin.user.first_name }} ({{ medecin.specialite }})</li>
+    <li><strong>Date :</strong> {{ rdv.date_heure|date:"d/m/Y à H:i" }}</li>
+    <li><strong>Motif :</strong> {{ rdv.motif|default:"Consultation" }}</li>
+  </ul>
+  <p>Présentez-vous à l'accueil 15 minutes avant l'heure prévue.</p>
+  <p style="color:#64748b;font-size:12px">SGHL Medical — message automatique</p>
+</body></html>

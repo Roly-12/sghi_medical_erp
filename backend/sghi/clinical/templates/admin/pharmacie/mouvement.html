@@ -1,0 +1,98 @@
+{% extends 'admin/base.html' %}
+
+{% block title %}Pharmacie - Mouvement de stock{% endblock %}
+
+{% block content %}
+<div data-aos="fade-up">
+    <div class="mb-8">
+        <h1 class="text-4xl font-bold gradient-text">Mouvement de stock</h1>
+        <p class="text-secondary mt-2">Entrée ou sortie de médicaments</p>
+    </div>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Formulaire -->
+        <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6">
+            <h3 class="text-lg font-semibold text-primary mb-4">Nouveau mouvement</h3>
+            
+            <form method="post">
+                {% csrf_token %}
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1">Produit</label>
+                    <select name="produit_id" class="w-full border border-outline-variant rounded-lg px-4 py-2" required>
+                        <option value="">Sélectionner un produit</option>
+                        {% for produit in produits %}
+                        <option value="{{ produit.id }}" {% if produit_selected.id == produit.id %}selected{% endif %}>
+                            {{ produit.nom }} - Stock: {{ produit.quantite_stock }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1">Type de mouvement</label>
+                    <select name="type_mouvement" class="w-full border border-outline-variant rounded-lg px-4 py-2" required>
+                        <option value="ENTREE">📥 Entrée (Achat)</option>
+                        <option value="SORTIE">📤 Sortie (Consommation)</option>
+                        <option value="RETOUR">↩️ Retour fournisseur</option>
+                        <option value="PERTE">⚠️ Perte / Cassé</option>
+                        <option value="AJUSTEMENT">📊 Ajustement inventaire</option>
+                    </select>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1">Quantité</label>
+                    <input type="number" name="quantite" min="1" class="w-full border border-outline-variant rounded-lg px-4 py-2" required>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1">Référence (N° facture / prescription)</label>
+                    <input type="text" name="reference" class="w-full border border-outline-variant rounded-lg px-4 py-2" placeholder="Optionnel">
+                </div>
+                
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-1">Motif / Justification</label>
+                    <textarea name="motif" rows="3" class="w-full border border-outline-variant rounded-lg px-4 py-2" required></textarea>
+                </div>
+                
+                <button type="submit" class="w-full bg-primary text-white py-2 rounded-lg font-semibold hover:bg-primary/90">
+                    Enregistrer le mouvement
+                </button>
+            </form>
+        </div>
+        
+        <!-- Infos produit -->
+        {% if produit_selected %}
+        <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6">
+            <h3 class="text-lg font-semibold text-primary mb-4">Informations produit</h3>
+            <div class="space-y-3">
+                <div class="flex justify-between">
+                    <span class="text-secondary">Code</span>
+                    <span class="font-medium">{{ produit_selected.code }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-secondary">Stock actuel</span>
+                    <span class="font-bold text-xl {% if produit_selected.est_critique %}text-red-600{% endif %}">
+                        {{ produit_selected.quantite_stock }}
+                    </span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-secondary">Seuil alerte</span>
+                    <span>{{ produit_selected.seuil_alerte }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-secondary">Emplacement</span>
+                    <span>{{ produit_selected.emplacement|default:"Non défini" }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-secondary">Péremption</span>
+                    <span class="{% if produit_selected.est_perime %}text-red-600{% endif %}">
+                        {{ produit_selected.date_peremption|date:"d/m/Y" }}
+                    </span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

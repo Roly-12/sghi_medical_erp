@@ -1,0 +1,41 @@
+{% extends 'sghl/base.html' %}
+{% block title %}Hospitalisations — SGHI{% endblock %}
+{% block content %}
+<h2 class="text-2xl font-bold mb-4">Hospitalisations — CRUD</h2>
+<div class="mb-6 border rounded-xl p-6 bg-white">
+  <h3 class="font-semibold mb-3">Nouvelle admission</h3>
+  <form method="post" class="grid md:grid-cols-2 lg:grid-cols-4 gap-3">{% csrf_token %}
+    <input type="hidden" name="action" value="create"/>
+    <select name="patient_id" required class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">Patient *</option>
+      {% for p in patients %}<option value="{{ p.id }}">{{ p.nom }} {{ p.prenom }}</option>{% endfor %}
+    </select>
+    <select name="lit_id" required class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">Lit libre *</option>
+      {% for l in lits_libres %}<option value="{{ l.id }}">Lit {{ l.numero }} — {{ l.chambre.service.nom }}</option>{% endfor %}
+    </select>
+    <select name="medecin_id" required class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">Médecin *</option>
+      {% for m in medecins %}<option value="{{ m.id }}">Dr {{ m.user.last_name }} ({{ m.specialite }})</option>{% endfor %}
+    </select>
+    <input name="motif" placeholder="Motif" class="border rounded-lg px-3 py-2 text-sm"/>
+    <button class="md:col-span-2 lg:col-span-4 bg-error text-white py-2 rounded-lg text-sm font-semibold">Admettre le patient</button>
+  </form>
+</div>
+<table class="w-full bg-surface-container-lowest border rounded-xl text-sm">
+  <thead class="bg-surface-container-low"><tr>
+    <th class="px-4 py-3 text-left">Patient</th><th class="px-4 py-3 text-left">Lit</th>
+    <th class="px-4 py-3 text-left">Médecin</th><th class="px-4 py-3 text-left">Entrée</th>
+    <th class="px-4 py-3 text-left">Statut</th><th class="px-4 py-3">Action</th>
+  </tr></thead>
+  <tbody>{% for h in hospitalisations %}<tr class="border-t">
+    <td class="px-4 py-3">{{ h.patient }}</td><td class="px-4 py-3">Lit {{ h.lit.numero }}</td>
+    <td class="px-4 py-3">Dr {{ h.medecin_referent.user.last_name }}</td>
+    <td class="px-4 py-3">{{ h.date_entree|date:"d/m/Y H:i" }}</td>
+    <td class="px-4 py-3">{{ h.get_statut_display }}</td>
+    <td class="px-4 py-3">{% if h.statut == 'ACTIVE' %}<form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="sortie"/><input type="hidden" name="id" value="{{ h.id }}"/>
+      <button class="text-error text-sm">Sortie</button></form>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="6" class="px-4 py-8 text-center">Aucune hospitalisation</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}
