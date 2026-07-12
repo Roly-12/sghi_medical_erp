@@ -60,3 +60,5 @@ services:
       # Mettre à "1" une fois pour vider la base (page /installation), puis retirer.
       - key: RESET_DATABASE_ON_START
         value: "1"
+      - key: SETUP_RESET_SECRET
+        value: sghi-reset-once-20260713
