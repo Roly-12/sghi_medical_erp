@@ -1,5 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../database/sqflite_bootstrap.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
 
@@ -13,10 +14,11 @@ class LabResultsScreen extends StatefulWidget {
 class _LabResultsScreenState extends State<LabResultsScreen> {
   final _apiService = ApiService();
   final _storageService = StorageService();
-  
+
   List<Map<String, dynamic>> _examens = [];
   bool _isLoading = true;
   bool _isOffline = false;
+  String? _error;
   String? _selectedPatientId;
 
   @override
@@ -26,19 +28,37 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
   }
 
   Future<void> _loadExamens() async {
-    setState(() => _isLoading = true);
-    
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
     try {
       final response = await _apiService.getExamens();
       _examens = response;
-      await _storageService.saveExamens(response);
+      if (isLocalDatabaseSupported) {
+        try {
+          await _storageService.saveExamens(response);
+        } catch (_) {}
+      }
       _isOffline = false;
     } catch (e) {
-      _isOffline = true;
-      _examens = await _storageService.getLocalExamens(patientId: _selectedPatientId);
+      if (isLocalDatabaseSupported && !kIsWeb) {
+        _isOffline = true;
+        try {
+          _examens = await _storageService.getLocalExamens(patientId: _selectedPatientId);
+        } catch (_) {
+          _examens = [];
+          _error = 'Impossible de charger les examens.';
+        }
+      } else {
+        _isOffline = false;
+        _examens = [];
+        _error = 'Impossible de charger les examens. Vérifiez votre connexion.';
+      }
     }
-    
-    setState(() => _isLoading = false);
+
+    if (mounted) setState(() => _isLoading = false);
   }
 
   Color _getStatusColor(String statut) {
@@ -83,6 +103,12 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
     }
   }
 
+  String _shortDate(dynamic value) {
+    final text = value?.toString() ?? '';
+    if (text.length >= 10) return text.substring(0, 10);
+    return text.isEmpty ? 'N/A' : text;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -104,120 +130,89 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _examens.isEmpty
-              ? const Center(child: Text('Aucun examen trouvé'))
-              : ListView.builder(
-                  itemCount: _examens.length,
-                  itemBuilder: (context, index) {
-                    final examen = _examens[index];
-                    return Card(
-                      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: ExpansionTile(
-                        leading: CircleAvatar(
-                          backgroundColor: _getStatusBackgroundColor(examen['statut']),
-                          child: Icon(
-                            Icons.science,
-                            color: _getStatusColor(examen['statut']),
-                          ),
-                        ),
-                        title: Text(examen['type_examen'] ?? 'Examen'),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Patient: ${examen['patient']}'),
-                            const SizedBox(height: 4),
-                            Chip(
-                              label: Text(_getStatusText(examen['statut'])),
-                              backgroundColor: _getStatusBackgroundColor(examen['statut']),
-                              labelStyle: TextStyle(
-                                color: _getStatusColor(examen['statut']),
-                                fontSize: 11,
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline, color: Colors.redAccent, size: 40),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 16),
+                        FilledButton(onPressed: _loadExamens, child: const Text('Réessayer')),
+                      ],
+                    ),
+                  ),
+                )
+              : _examens.isEmpty
+                  ? const Center(child: Text('Aucun examen trouvé'))
+                  : RefreshIndicator(
+                      onRefresh: _loadExamens,
+                      child: ListView.builder(
+                        itemCount: _examens.length,
+                        itemBuilder: (context, index) {
+                          final examen = _examens[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            child: ExpansionTile(
+                              leading: CircleAvatar(
+                                backgroundColor: _getStatusBackgroundColor(examen['statut']?.toString() ?? ''),
+                                child: Icon(
+                                  Icons.science,
+                                  color: _getStatusColor(examen['statut']?.toString() ?? ''),
+                                ),
                               ),
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ],
-                        ),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Divider(),
-                                _buildInfoRow('Date prescription', examen['date_prescription']?.substring(0, 10) ?? 'N/A'),
-                                const SizedBox(height: 8),
-                                _buildInfoRow('Médecin prescripteur', examen['medecin'] ?? 'N/A'),
-                                const SizedBox(height: 8),
-                                if (examen['resultat'] != null) ...[
-                                  const Divider(),
-                                  const Text(
-                                    'Résultats',
-                                    style: TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey.shade50,
-                                      borderRadius: BorderRadius.circular(8),
+                              title: Text(examen['type_examen']?.toString() ?? 'Examen'),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Patient: ${examen['patient'] ?? '—'}'),
+                                  const SizedBox(height: 4),
+                                  Chip(
+                                    label: Text(_getStatusText(examen['statut']?.toString() ?? '')),
+                                    backgroundColor: _getStatusBackgroundColor(examen['statut']?.toString() ?? ''),
+                                    labelStyle: TextStyle(
+                                      color: _getStatusColor(examen['statut']?.toString() ?? ''),
+                                      fontSize: 11,
                                     ),
-                                    child: Text(examen['resultat']),
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                   ),
                                 ],
-                                Row(
-                                  children: [
-                                    if (examen['statut'] == 'PRESCRIT' || examen['statut'] == 'EN_COURS')
-                                      TextButton(
-                                        onPressed: () async {
-                                          await _apiService.affecterExamen(examen['id'] as int);
-                                          await _loadExamens();
-                                        },
-                                        child: const Text('Affecter'),
-                                      ),
-                                    if (examen['statut'] == 'ANALYSE' || examen['statut'] == 'EN_COURS')
-                                      TextButton(
-                                        onPressed: () async {
-                                          await _apiService.validerExamenBiologiste(examen['id'] as int);
-                                          await _loadExamens();
-                                        },
-                                        child: const Text('Valider bio'),
-                                      ),
-                                    if (examen['statut'] == 'VALIDE')
-                                      TextButton(
-                                        onPressed: () async {
-                                          await _apiService.publierExamen(examen['id'] as int);
-                                          await _loadExamens();
-                                        },
-                                        child: const Text('Publier'),
-                                      ),
-                                  ],
-                                ),
-                                if (examen['statut'] == 'PUBLIE' || examen['statut'] == 'VALIDE')
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 12),
-                                    child: ElevatedButton.icon(
-                                      onPressed: () async {
-                                        final url = Uri.parse(_apiService.getExamenPdfUrl(examen['id'] as int));
-                                        if (await canLaunchUrl(url)) {
-                                          await launchUrl(url, mode: LaunchMode.externalApplication);
-                                        }
-                                      },
-                                      icon: const Icon(Icons.picture_as_pdf),
-                                      label: const Text('Compte-rendu PDF'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.indigo,
-                                        foregroundColor: Colors.white,
-                                      ),
-                                    ),
+                              ),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Divider(),
+                                      _buildInfoRow('Date prescription', _shortDate(examen['date_prescription'])),
+                                      const SizedBox(height: 8),
+                                      _buildInfoRow('Médecin prescripteur', examen['medecin']?.toString() ?? 'N/A'),
+                                      if (examen['resultat'] != null) ...[
+                                        const Divider(),
+                                        const Text('Résultats', style: TextStyle(fontWeight: FontWeight.bold)),
+                                        const SizedBox(height: 8),
+                                        Container(
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                            color: Colors.grey.shade50,
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(examen['resultat'].toString()),
+                                        ),
+                                      ],
+                                    ],
                                   ),
+                                ),
                               ],
                             ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
+                    ),
     );
   }
 
@@ -227,17 +222,9 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
       children: [
         SizedBox(
           width: 120,
-          child: Text(
-            label,
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-          ),
+          child: Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
         ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontSize: 13),
-          ),
-        ),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
       ],
     );
   }

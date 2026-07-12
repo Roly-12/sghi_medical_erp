@@ -1,7 +1,7 @@
 <template>
-  <div class="p-6">
+  <div class="p-4 sm:p-6">
     <div class="mb-6">
-      <h1 class="text-2xl font-bold dark:text-white">Inventaire - Laborantin</h1>
+      <h1 class="sghi-title-responsive dark:text-white">Inventaire - Laborantin</h1>
       <p class="text-sm text-gray-500 dark:text-gray-400">Réactifs, consommables et gestion des stocks.</p>
     </div>
 
@@ -9,7 +9,7 @@
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
       <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm p-4 border-l-4 border-l-blue-500">
         <p class="text-sm text-gray-500 dark:text-gray-400">Total articles</p>
-        <p class="text-2xl font-bold dark:text-white">{{ stats.totalItems }}</p>
+        <p class="sghi-title-responsive dark:text-white">{{ stats.totalItems }}</p>
       </div>
       <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm p-4 border-l-4 border-l-red-500">
         <p class="text-sm text-gray-500 dark:text-gray-400">Stock critique</p>
@@ -21,7 +21,7 @@
       </div>
       <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm p-4 border-l-4 border-l-green-500">
         <p class="text-sm text-gray-500 dark:text-gray-400">Commandes actives</p>
-        <p class="text-2xl font-bold dark:text-white">{{ stats.activeOrders }}</p>
+        <p class="sghi-title-responsive dark:text-white">{{ stats.activeOrders }}</p>
       </div>
     </div>
 
@@ -129,7 +129,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { getPharmacyProducts, getCriticalProducts } from '../api'
+import { getPharmacyProducts, getPharmacyProductsStats } from '../api'
 
 const items = ref([])
 const stats = ref({ totalItems: 0, criticalStock: 0, nearExpiry: 0, activeOrders: 0 })
@@ -146,14 +146,16 @@ const isExpired = (date) => date && new Date(date) < new Date()
 
 onMounted(async () => {
   try {
-    const [all, critical] = await Promise.all([
-      getPharmacyProducts().catch(() => []),
-      getCriticalProducts().catch(() => [])
+    // page_size=100 (maximum autorisé) car cette vue filtre par catégorie
+    // côté client ; les stats globales (incluant les pages suivantes éventuelles)
+    // viennent de l'endpoint /produits/stats, calculées côté serveur.
+    const [productsPage, statsData] = await Promise.all([
+      getPharmacyProducts(1, 100).catch(() => null),
+      getPharmacyProductsStats().catch(() => null),
     ])
-    
-    const crit = Array.isArray(critical) ? critical.length : 0
-    
-    const mappedItems = (all || []).map(p => ({
+    const all = productsPage?.items || []
+
+    const mappedItems = all.map(p => ({
       id: p.id,
       nom: p.nom,
       categorie: p.categorie || 'Général',
@@ -166,11 +168,11 @@ onMounted(async () => {
       isExpired: isExpired(p.date_peremption),
       icon: p.categorie === 'Réactifs' ? 'science' : 'inventory_2'
     }))
-    
+
     items.value = mappedItems
     stats.value = {
-      totalItems: all?.length || 0,
-      criticalStock: crit,
+      totalItems: statsData?.total ?? productsPage?.total ?? all.length,
+      criticalStock: statsData?.critiques ?? 0,
       nearExpiry: mappedItems.filter(i => i.isExpired).length,
       activeOrders: 0,
     }

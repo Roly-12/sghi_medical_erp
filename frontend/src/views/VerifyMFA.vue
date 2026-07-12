@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern bg-sghi-cream dark:bg-[#0f1a17]">
+  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern sghi-app-shell">
     <div class="sghi-card w-full max-w-md p-8 md:p-10">
       <div class="text-center mb-6">
         <span class="material-symbols-outlined text-4xl text-sghi-teal">mark_email_read</span>

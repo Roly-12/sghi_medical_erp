@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
-        <h2 class="text-2xl font-bold text-slate-900">Commandes pharmacie patients</h2>
+        <h2 class="sghi-title-responsive text-slate-900">Commandes pharmacie patients</h2>
         <p class="text-sm text-slate-500">Confirmer ou annuler les commandes en ligne — la facturation se fait ensuite</p>
       </div>
       <select v-model="filterStatut" class="border rounded-xl px-4 py-2 text-sm">
@@ -76,7 +76,7 @@
           class="w-full border rounded-xl px-4 py-3 mb-4 text-sm"
           placeholder="Ex : produit en rupture, ordonnance obligatoire..."
         />
-        <div class="flex gap-2 justify-end">
+        <div class="flex flex-wrap gap-2 justify-end">
           <button @click="annuleModal = null" class="px-4 py-2 border rounded-xl">Fermer</button>
           <button @click="submitAnnule" :disabled="!motifAnnulation.trim() || busyId" class="px-4 py-2 bg-red-600 text-white rounded-xl font-semibold">
             Confirmer l'annulation

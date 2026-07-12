@@ -1,6 +1,6 @@
 <template>
-  <div class="p-6">
-    <div class="flex justify-between items-center mb-6">
+  <div class="p-4 sm:p-6">
+    <div class="sghi-page-header mb-6">
       <h1 class="text-2xl font-bold">Inventaire Pharmacie</h1>
       <button @click="openForm()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm">
         + Nouveau produit
@@ -10,7 +10,7 @@
     <!-- Formulaire d'ajout/modification -->
     <div v-if="showForm" class="bg-white rounded-lg shadow p-6 mb-6 border-l-4 border-indigo-500">
       <h2 class="font-semibold mb-4">{{ editing ? 'Modifier' : 'Ajouter' }} un produit</h2>
-      <form class="grid gap-3 md:grid-cols-2" @submit.prevent="submitProduct">
+      <form class="sghi-form-grid" @submit.prevent="submitProduct">
         <input v-model="form.code" placeholder="Code" class="border rounded-lg px-3 py-2" required />
         <input v-model="form.nom" placeholder="Nom" class="border rounded-lg px-3 py-2" required />
         <input v-model="form.categorie" placeholder="Catégorie" class="border rounded-lg px-3 py-2" required />
@@ -93,20 +93,35 @@
           </tbody>
         </table>
       </div>
+      <div v-if="totalPages > 1" class="sghi-pagination">
+        <span class="text-gray-500">{{ totalItems }} produit(s) — page {{ page }} / {{ totalPages }}</span>
+        <div class="flex gap-2">
+          <button type="button" :disabled="page <= 1" @click="goToPage(page - 1)" class="px-3 py-1 rounded border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100">
+            ← Précédent
+          </button>
+          <button type="button" :disabled="page >= totalPages" @click="goToPage(page + 1)" class="px-3 py-1 rounded border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100">
+            Suivant →
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getPharmacyProducts, getCriticalProducts, createProduct, updateProduct, deleteProduct as deleteProductApi } from '../api'
-import { notifySuccess, notifyError } from '../utils/notify'
+import { getPharmacyProducts, getPharmacyProductsStats, createProduct, updateProduct, deleteProduct as deleteProductApi } from '../api'
+import { notifySuccess, notifyError, confirmAction } from '../utils/notify'
 import { formatFCFA } from '../utils/money'
 
 const produits = ref([])
 const stats = ref({ total: 0, critiques: 0, perimes: 0, valeur: 0 })
 const showForm = ref(false)
 const editing = ref(false)
+const page = ref(1)
+const pageSize = 25
+const totalPages = ref(1)
+const totalItems = ref(0)
 const form = ref({
   id: null,
   code: '', nom: '', categorie: 'MEDICAMENT', unite: 'boîte',
@@ -139,22 +154,26 @@ const closeForm = () => {
 
 const load = async () => {
   try {
-    const [all, critiques] = await Promise.all([
-      getPharmacyProducts(),
-      getCriticalProducts().catch(() => []),
+    const [productsPage, statsData] = await Promise.all([
+      getPharmacyProducts(page.value, pageSize),
+      getPharmacyProductsStats().catch(() => null),
     ])
-    produits.value = all || []
-    const perimes = all?.filter(p => isExpired(p.date_peremption)) || []
-    const valeur = all?.reduce((sum, p) => sum + (p.quantite_stock || 0) * (p.prix_vente || 0), 0) || 0
-    stats.value = {
-      total: all?.length || 0,
-      critiques: critiques?.length || 0,
-      perimes: perimes.length,
-      valeur: valeur,
-    }
+    produits.value = productsPage?.items || []
+    totalPages.value = productsPage?.pages || 1
+    totalItems.value = productsPage?.total || 0
+    // Les stats viennent d'un calcul global côté serveur (pas seulement la page
+    // affichée) — sinon "Total produits"/"Valeur stock" ne refléteraient que les
+    // 25 produits visibles à l'écran plutôt que l'inventaire complet.
+    stats.value = statsData || { total: totalItems.value, critiques: 0, perimes: 0, valeur: 0 }
   } catch (e) {
     notifyError('Erreur chargement inventaire')
   }
+}
+
+const goToPage = (p) => {
+  if (p < 1 || p > totalPages.value) return
+  page.value = p
+  load()
 }
 
 const submitProduct = async () => {
@@ -178,7 +197,7 @@ const editProduct = (product) => {
 }
 
 const handleDeleteProduct = async (id) => {
-  if (!confirm('Supprimer ce produit définitivement ?')) return
+  if (!await confirmAction('Cette action est irréversible.', { title: 'Supprimer ce produit ?', confirmLabel: 'Supprimer', variant: 'danger' })) return
   try {
     await deleteProductApi(id)
     notifySuccess('Produit supprimé')

@@ -67,7 +67,12 @@ def facturer_hospitalisation(hospitalisation_id: int, user=None):
                 prix_unitaire=ex.type_examen.prix,
             )
     except Exception:
-        pass
+        import logging
+        logging.getLogger(__name__).exception(
+            'facturer_hospitalisation: échec ajout des lignes EXAMEN_LABO pour '
+            'hospitalisation %s — facture %s potentiellement incomplète (examens non facturés).',
+            hospitalisation_id, facture.numero_facture,
+        )
 
     for presc in Prescription.objects.filter(hospitalisation=hosp, statut='VALIDEE').prefetch_related('lignes__produit'):
         for lg in presc.lignes.all():

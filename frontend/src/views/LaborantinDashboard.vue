@@ -1,8 +1,8 @@
 <template>
-  <div class="p-6">
+  <div class="p-4 sm:p-6">
     <div class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
       <div>
-        <h1 class="text-2xl font-bold dark:text-white">Tableau de bord - Laborantin</h1>
+        <h1 class="sghi-title-responsive dark:text-white">Tableau de bord - Laborantin</h1>
         <p class="text-sm text-gray-500 dark:text-gray-400">SGHL - Cluster Laboratoire Central · {{ instrumentStatus }}</p>
       </div>
       <button @click="load" class="rounded-lg border dark:border-gray-700 px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 dark:text-gray-300 transition">

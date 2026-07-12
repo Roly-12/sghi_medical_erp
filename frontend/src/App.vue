@@ -1,5 +1,5 @@
 <template>
-  <div :class="['app-container', { dark: isDark }]">
+  <div class="app-container sghi-app-shell">
     <NotifyHost />
     <template v-if="isAuthPage">
       <router-view />
@@ -8,8 +8,8 @@
     <template v-else>
       <HeaderBar @toggle-sidebar="toggleSidebar" />
       <SideBar v-model="sidebarOpen" variant="staff" />
-      <main class="layout-app transition-all duration-300 min-h-screen bg-sghi-cream dark:bg-[#0f1a17] lg:ml-72">
-        <div class="p-4 md:p-6 max-w-[1400px]">
+      <main :class="['layout-app transition-all duration-300 min-h-screen sghi-app-shell', { 'lg:ml-72': sidebarOpen }]">
+        <div class="sghi-page w-full max-w-7xl mx-auto px-3 py-3 sm:px-4 sm:py-4 md:px-6 md:py-6 lg:px-8 xl:px-10">
           <router-view />
         </div>
       </main>
@@ -19,7 +19,7 @@
 </template>
 
 <script setup>
-import { ref, computed, provide, onMounted, watch } from 'vue'
+import { ref, computed, provide, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import HeaderBar from './components/HeaderBar.vue'
 import SideBar from './components/Sidebar.vue'
@@ -33,7 +33,14 @@ import { applySiteTheme } from './utils/siteBranding'
 const route = useRoute()
 const sidebarOpen = ref(window.innerWidth >= 1024)
 const siteSettings = ref({ nom_site: 'SGHI Medical', logo_url: null })
-const isDark = ref(false)
+
+const handleResize = () => {
+  if (window.innerWidth >= 1024) {
+    sidebarOpen.value = true
+  } else {
+    sidebarOpen.value = false
+  }
+}
 
 provide('siteSettings', siteSettings)
 
@@ -48,15 +55,6 @@ const loadSiteSettings = async () => {
   } catch (e) {
     const cached = localStorage.getItem('siteSettings')
     if (cached) siteSettings.value = JSON.parse(cached)
-  }
-}
-
-// ✅ Fonction pour charger le thème
-const loadTheme = () => {
-  const saved = localStorage.getItem('theme')
-  if (saved === 'dark') {
-    isDark.value = true
-    document.documentElement.classList.add('dark')
   }
 }
 
@@ -80,8 +78,12 @@ const isStaffShell = computed(() => !isPatientShell.value && !isAuthPage.value)
 
 onMounted(() => {
   loadSiteSettings()
-  loadTheme()
   window.addEventListener('site-settings-updated', loadSiteSettings)
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
 })
 
 watch(
@@ -100,5 +102,6 @@ const toggleSidebar = () => {
 <style>
 .app-container {
   min-height: 100vh;
+  overflow-x: hidden;
 }
 </style>

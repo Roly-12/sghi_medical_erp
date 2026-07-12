@@ -21,9 +21,13 @@ def get_cipher_key():
         try:
             Fernet(key.encode())
             return key.encode()
-        except:
-            pass
-    
+        except Exception:
+            logger.error(
+                'FERNET_KEY configurée est invalide — une nouvelle clé temporaire va être '
+                'générée. ATTENTION : tout ID déjà chiffré avec l\'ancienne clé deviendra '
+                'indéchiffrable après ce redémarrage.'
+            )
+
     # Générer une clé valide
     return Fernet.generate_key()
 
@@ -72,13 +76,37 @@ def envoyer_code_mfa(email, code):
             return True
         return False
 
+    site_name = getattr(settings, 'SITE_NAME', 'SGHI Medical ERP')
     try:
+        from django.template.loader import render_to_string
+        from django.utils.html import strip_tags
+        from sghi.document_branding import email_branding_context
+
+        subject = f'Vérification de connexion — {site_name}'
+        context = email_branding_context({
+            'subject': subject,
+            'titre': 'Code de connexion sécurisé',
+            'intro': 'Utilisez ce code pour finaliser votre connexion. Il est personnel et confidentiel.',
+            'code': code,
+            'validite': '5 minutes',
+            'badge': 'Authentification',
+            'badge_color': '#0d5c52',
+            'badge_bg': '#dff3ef',
+        })
+        html_message = render_to_string('emails/mfa_code.html', context)
+        plain_message = (
+            f'Bonjour,\n\n'
+            f'Votre code de connexion {site_name} : {code}\n'
+            f'Valable 5 minutes.\n\n'
+            f'Si vous n\'êtes pas à l\'origine de cette demande, ignorez cet email.'
+        )
         send_mail(
-            'Code d\'authentification SGHI',
-            f'Votre code de connexion est: {code}\n\nValable 5 minutes.',
+            subject,
+            plain_message,
             settings.DEFAULT_FROM_EMAIL,
             [email],
             fail_silently=False,
+            html_message=html_message,
         )
         _persist()
         return True

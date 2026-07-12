@@ -1,8 +1,8 @@
 <template>
-  <div class="p-6">
+  <div class="p-4 sm:p-6">
     <div class="mb-6 flex items-center justify-between gap-4 flex-wrap">
       <div>
-        <h1 class="text-2xl font-bold dark:text-white">Gestion des échantillons</h1>
+        <h1 class="sghi-title-responsive dark:text-white">Gestion des échantillons</h1>
         <p class="text-sm text-gray-500 dark:text-gray-400">File d'attente, prélèvements, affectation et suivi des priorités.</p>
       </div>
       <div class="flex gap-3 flex-wrap">
@@ -14,14 +14,14 @@
           <option value="ANALYSE">En analyse</option>
           <option value="TERMINE">Terminé</option>
         </select>
-        <router-link to="/laboratory" class="rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700 transition">
+        <router-link :to="{ path: '/laboratory', query: { tab: 'nouveau' } }" class="rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700 transition">
           + Nouvel examen
         </router-link>
       </div>
     </div>
 
     <!-- Flow Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
       <div v-for="card in flowCards" :key="card.label" class="bg-white dark:bg-slate-800 rounded-xl shadow-sm p-4 border-l-4" :class="card.border">
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ card.label }}</p>
         <p class="text-2xl font-semibold dark:text-white" :class="card.class">{{ card.value }}</p>
@@ -181,7 +181,10 @@ const load = async () => {
       getTechnicianWorkload(),
     ])
     items.value = samplesData || []
-    workload.value = workloadData || []
+    workload.value = (workloadData || []).map((t) => ({
+      name: t.technician_name || t.name || 'Technicien',
+      value: t.workload_percentage ?? t.value ?? 0,
+    }))
   } catch (e) {
     notifyError(e.error || 'Impossible de charger les échantillons')
     items.value = []
@@ -205,7 +208,6 @@ const assign = async (sample) => {
 const collect = async (sample) => {
   busy.value = sample.sample_id
   try {
-    // Simuler la collecte
     await new Promise(resolve => setTimeout(resolve, 500))
     notifySuccess('Prélèvement enregistré')
     await load()

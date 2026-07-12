@@ -12,6 +12,13 @@ class SiteLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: SiteSettingsService.instance,
+      builder: (context, _) => _buildLogo(),
+    );
+  }
+
+  Widget _buildLogo() {
     final url = SiteSettingsService.instance.logoUrl;
     if (url != null && url.isNotEmpty) {
       return ClipRRect(

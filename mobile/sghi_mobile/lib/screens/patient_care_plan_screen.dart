@@ -17,6 +17,7 @@ class _PatientCarePlanScreenState extends State<PatientCarePlanScreen> {
   List<Map<String, dynamic>> _plans = [];
   Map<String, dynamic> _tendances = {};
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -25,11 +26,16 @@ class _PatientCarePlanScreenState extends State<PatientCarePlanScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       _plans = await _api.getMesPlansSoin();
       _tendances = await _api.getMesConstantesTendances();
-    } catch (_) {}
+    } catch (_) {
+      _error = 'Impossible de charger votre plan de soins. Vérifiez votre connexion et réessayez.';
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -46,11 +52,25 @@ class _PatientCarePlanScreenState extends State<PatientCarePlanScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (_plans.isEmpty)
+                  if (_error != null)
                     Container(
                       padding: const EdgeInsets.all(20),
-                      decoration: SghiTheme.cardDecoration,
-                      child: const Text('Aucun plan de soins actif.', style: TextStyle(color: SghiTheme.inkMuted)),
+                      decoration: SghiTheme.cardDecorationFor(context),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.error_outline, color: Colors.redAccent, size: 28),
+                          const SizedBox(height: 8),
+                          Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: SghiTheme.inkMutedOf(context))),
+                          const SizedBox(height: 8),
+                          TextButton(onPressed: _load, child: const Text('Réessayer')),
+                        ],
+                      ),
+                    )
+                  else if (_plans.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: SghiTheme.cardDecorationFor(context),
+                      child: Text('Aucun plan de soins actif.', style: TextStyle(color: SghiTheme.inkMutedOf(context))),
                     )
                   else
                     ..._plans.map((p) => Card(

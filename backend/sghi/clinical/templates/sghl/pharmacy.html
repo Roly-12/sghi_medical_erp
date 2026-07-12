@@ -68,7 +68,7 @@
             <input name="quantite_stock" type="number" value="{{ p.quantite_stock }}" class="border rounded px-1 w-12 text-xs"/>
             <button class="text-primary text-xs">OK</button>
           </form>
-          <form method="post" class="inline">{% csrf_token %}
+          <form method="post" class="inline" data-confirm-title="Supprimer ce produit ?">{% csrf_token %}
             <input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ p.id }}"/>
             <button class="text-error text-xs ml-1">×</button>
           </form>

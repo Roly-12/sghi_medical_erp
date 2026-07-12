@@ -30,7 +30,7 @@
         <button class="text-primary">{% if lit.occupe %}Libérer{% else %}Occuper{% endif %}</button>
       </form>
       {% if not lit.occupe %}
-      <form method="post" onsubmit="return confirm('Supprimer ?')">{% csrf_token %}
+      <form method="post" data-confirm-title="Supprimer ce lit ?">{% csrf_token %}
         <input type="hidden" name="id" value="{{ lit.id }}"/><input type="hidden" name="action" value="delete"/>
         <button class="text-error">Suppr.</button>
       </form>

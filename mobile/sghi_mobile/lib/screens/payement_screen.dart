@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../services/api_service.dart';
+import '../widgets/password_field.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key, this.factureId, this.montant, this.patientNom});
@@ -18,10 +19,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final _apiService = ApiService();
 
   bool _isLoading = true;
-  bool _showWebView = false;
-  String _paymentUrl = '';
+  final bool _showWebView = false;
+  final String _paymentUrl = '';
   String _selectedMethod = 'mtn';
   String _phoneNumber = '';
+  String _confirmationCode = '';
   double _montant = 0;
   String _factureNumero = '';
 
@@ -78,9 +80,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _initiatePayment() async {
-    if (_phoneNumber.isEmpty || _phoneNumber.length < 9) {
+    if (_selectedMethod != 'card' && (_phoneNumber.isEmpty || _phoneNumber.length < 9)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Numéro de téléphone invalide')),
+      );
+      return;
+    }
+    if (_selectedMethod != 'card' && (_confirmationCode.length != 4)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Code de confirmation requis (4 chiffres)')),
       );
       return;
     }
@@ -88,25 +96,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Appel API pour initier le paiement
       final response = await _apiService.initiatePayment(
         method: _selectedMethod,
         phoneNumber: _phoneNumber,
         amount: _montant,
         factureId: widget.factureId,
+        codeConfirmation: _confirmationCode.isNotEmpty ? _confirmationCode : null,
       );
 
       if (response['success'] == true) {
-        if (response['payment_url'] != null) {
-          // Paiement via WebView
-          setState(() {
-            _paymentUrl = response['payment_url'];
-            _showWebView = true;
-            _isLoading = false;
-          });
+        final sim = response['simulation'] as Map<String, dynamic>?;
+        if (sim != null && sim['ussd'] != null) {
+          _showPaymentDialog({...response, 'ussd': sim['ussd'], 'message': sim['message']});
         } else {
-          // Paiement USSD ou confirmation
-          _showPaymentDialog(response);
+          _showSuccessDialog();
         }
       } else {
         _showErrorDialog(response['error'] ?? 'Erreur de paiement');
@@ -361,7 +364,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       const SizedBox(height: 16),
 
                       // Numéro téléphone
-                      if (_selectedMethod != 'card')
+                      if (_selectedMethod != 'card') ...[
                         TextField(
                           decoration: InputDecoration(
                             labelText: 'Numéro de téléphone',
@@ -374,6 +377,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           keyboardType: TextInputType.phone,
                           onChanged: (value) => _phoneNumber = value,
                         ),
+                        const SizedBox(height: 12),
+                        PasswordField(
+                          labelText: 'Code confirmation (profil)',
+                          hintText: '4 chiffres',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          keyboardType: TextInputType.number,
+                          maxLength: 4,
+                          onChanged: (value) => _confirmationCode = value,
+                        ),
+                      ],
 
                       const SizedBox(height: 24),
 

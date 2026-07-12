@@ -1,11 +1,11 @@
 <template>
-  <div class="p-6">
-    <div class="flex justify-between items-center mb-6">
+  <div class="p-4 sm:p-6">
+    <div class="sghi-page-header mb-6">
       <div>
-        <h1 class="text-3xl font-bold text-gray-800">{{ isPatient ? 'Mes factures' : 'Facturation' }}</h1>
+        <h1 class="sghi-title-responsive text-gray-800">{{ isPatient ? 'Mes factures' : 'Facturation' }}</h1>
         <p class="text-gray-500 mt-1">{{ isPatient ? 'Consultez et payez vos factures' : 'Gestion des factures et paiements' }}</p>
       </div>
-      <div v-if="canManageBilling" class="flex flex-wrap gap-2">
+      <div v-if="canManageBilling" class="flex flex-wrap gap-2 mt-2 sm:mt-0">
         <button @click="openFacturerCommandeModal" class="bg-indigo-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-indigo-700">
           <span class="material-symbols-outlined text-sm">medication</span>
           Facturer une commande pharmacie
@@ -199,6 +199,13 @@
           </tbody>
         </table>
       </div>
+      <div v-if="facturesTotalPages > 1" class="sghi-pagination">
+        <span class="">{{ facturesTotal }} facture(s) — page {{ facturesPage }} / {{ facturesTotalPages }}</span>
+        <div class="flex gap-2">
+          <button type="button" :disabled="facturesPage <= 1" @click="goToFacturesPage(facturesPage - 1)" class="sghi-pagination-btn">← Préc.</button>
+          <button type="button" :disabled="facturesPage >= facturesTotalPages" @click="goToFacturesPage(facturesPage + 1)" class="sghi-pagination-btn">Suiv. →</button>
+        </div>
+      </div>
     </div>
 
     <!-- Modal Paiement -->
@@ -220,6 +227,8 @@
               <template v-if="canPayMobile">
                 <option value="MTN">MTN Mobile Money</option>
                 <option value="AIRTEL">Airtel Money</option>
+                <option value="ORANGE">Orange Money</option>
+                <option value="CARTE">Carte bancaire</option>
               </template>
               <template v-else-if="canRecordCash && !canManageBilling">
                 <option value="ESPECES">Espèces (guichet)</option>
@@ -230,12 +239,31 @@
                 <option value="AIRTEL">Airtel Money</option>
               </template>
             </select>
-            <p v-if="canPayMobile" class="text-xs text-slate-500 mt-1">Paiement mobile — choisissez votre réseau (MTN ou Airtel).</p>
+            <p v-if="canPayMobile" class="text-xs text-slate-500 mt-1">
+              Configurez votre compte mobile money et votre code à 4 chiffres dans <router-link to="/profil" class="text-sghi-teal underline">Mon profil</router-link>.
+            </p>
             <p v-else-if="canRecordCash && !canManageBilling" class="text-xs text-slate-500 mt-1">Enregistrement du paiement espèces effectué au guichet.</p>
           </div>
-          <div class="mb-4" v-if="canPayMobile && payment.mode_paiement">
-            <label class="block text-sm font-medium mb-1">Référence transaction</label>
-            <input type="text" v-model="payment.reference" class="w-full border rounded-lg px-3 py-2" placeholder="Ex: MTN-123456789">
+          <div v-if="canPayMobile && ['MTN','AIRTEL','ORANGE'].includes(payment.mode_paiement)" class="mb-4 space-y-3">
+            <div>
+              <label class="block text-sm font-medium mb-1">Numéro mobile money</label>
+              <input type="tel" v-model="payment.telephone" class="w-full border rounded-lg px-3 py-2" placeholder="06X XXX XXXX" required>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Code de confirmation (4 chiffres)</label>
+              <PasswordInput
+                v-model="payment.code_confirmation"
+                maxlength="4"
+                inputmode="numeric"
+                input-class="w-full border rounded-lg px-3 py-2 text-center tracking-widest"
+                placeholder="••••"
+                required
+              />
+            </div>
+          </div>
+          <div class="mb-4" v-if="canPayMobile && payment.mode_paiement === 'CARTE'">
+            <label class="block text-sm font-medium mb-1">Numéro de carte</label>
+            <input type="text" v-model="payment.reference" class="w-full border rounded-lg px-3 py-2" placeholder="0000 0000 0000 0000" required>
           </div>
           <div class="flex justify-end gap-3">
             <button type="button" @click="closePaymentModal" class="px-4 py-2 border rounded-lg hover:bg-gray-50">Annuler</button>
@@ -264,7 +292,7 @@
             <span class="material-symbols-outlined">close</span>
           </button>
         </div>
-        <div class="p-6 space-y-4">
+        <div class="p-4 sm:p-6 space-y-4">
           <div class="grid grid-cols-2 gap-4 text-sm">
             <div><span class="text-slate-500">Émission</span><p class="font-medium">{{ formatDate(factureDetail.date_creation) }}</p></div>
             <div><span class="text-slate-500">Échéance</span><p class="font-medium">{{ formatDate(factureDetail.date_echeance) }}</p></div>
@@ -361,7 +389,7 @@
           Aucune commande confirmée disponible. Confirmez d'abord les commandes dans la pharmacie.
         </p>
 
-        <div class="flex gap-2 justify-end">
+        <div class="flex flex-wrap gap-2 justify-end">
           <button type="button" @click="showFacturerCommandeModal = false" class="px-4 py-2 border rounded-xl">Annuler</button>
           <button
             type="button"
@@ -386,7 +414,7 @@
           <input v-model="newAssurance.contact" placeholder="Contact" class="w-full border rounded-lg px-3 py-2" />
           <input v-model="newAssurance.telephone" placeholder="Téléphone" class="w-full border rounded-lg px-3 py-2" />
           <input v-model="newAssurance.email" type="email" placeholder="Email" class="w-full border rounded-lg px-3 py-2" />
-          <div class="flex gap-2 justify-end">
+          <div class="flex flex-wrap gap-2 justify-end">
             <button type="button" @click="showAssuranceModal = false" class="px-4 py-2 border rounded-lg">Annuler</button>
             <button type="submit" class="px-4 py-2 bg-violet-600 text-white rounded-lg">Enregistrer</button>
           </div>
@@ -415,7 +443,7 @@
             Les examens ne peuvent être facturés qu'après règlement d'une consultation pour ce patient.
           </p>
           <input v-model.number="newFacture.ligne.prix_unitaire" type="number" placeholder="Montant" class="w-full border rounded-lg px-3 py-2" />
-          <div class="flex gap-2 justify-end">
+          <div class="flex flex-wrap gap-2 justify-end">
             <button type="button" @click="showCreateModal = false" class="px-4 py-2 border rounded-lg">Annuler</button>
             <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg">Créer</button>
           </div>
@@ -427,10 +455,11 @@
 
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
-import { getFactures, getFacture, addPaiement, createFacture, addLigneFacture, getPatients, getJournalComptable, getCommandesPharmacieAFacturer, facturerCommandePharmacie, openFacturePdf, getAssurances, createAssurance, createPatientAssurance, exportPaiements } from '../api'
+import { getFactures, getFacturesStats, getFacture, addPaiement, createFacture, addLigneFacture, getPatients, getJournalComptable, getCommandesPharmacieAFacturer, facturerCommandePharmacie, openFacturePdf, getAssurances, createAssurance, createPatientAssurance, exportPaiements, formatApiError } from '../api'
 import { isPatient as checkPatient, isStaff as checkStaff, getUserRole } from '../utils/auth'
 import { notifySuccess, notifyError } from '../utils/notify'
 import { formatFCFA } from '../utils/money'
+import PasswordInput from '../components/PasswordInput.vue'
 
 const BILLING_STAFF_ROLES = ['ADMIN', 'SUPER_ADMIN', 'SECRETAIRE', 'PHARMACIEN']
 const CASH_ROLES = ['ADMIN', 'SUPER_ADMIN', 'COMPTABLE']
@@ -441,6 +470,9 @@ const canRecordCash = computed(() => CASH_ROLES.includes(getUserRole()))
 const canPayMobile = computed(() => isPatient.value)
 
 const factures = ref([])
+const facturesPage = ref(1)
+const facturesTotalPages = ref(1)
+const facturesTotal = ref(0)
 const commandesAFacturer = ref([])
 const factureBusy = ref(null)
 const stats = ref({ total_factures: 0, en_attente: 0, payees: 0, ca: 0 })
@@ -454,7 +486,14 @@ const showDetailModal = ref(false)
 const factureDetail = ref(null)
 const detailLoading = ref(false)
 const selectedFacture = ref(null)
-const payment = ref({ facture_id: null, montant: 0, mode_paiement: '', reference: '' })
+const payment = ref({
+  facture_id: null,
+  montant: 0,
+  mode_paiement: '',
+  reference: '',
+  code_confirmation: '',
+  telephone: '',
+})
 const patients = ref([])
 const newFacture = ref({ patient_id: '', date_echeance: '', notes: '', ligne: { type_ligne: 'CONSULTATION', description: '', quantite: 1, prix_unitaire: 0 } })
 const assurances = ref([])
@@ -494,7 +533,10 @@ const getStatutText = (statut) => {
 
 const loadAssurances = async () => {
   if (!canManageBilling.value) return
-  try { assurances.value = await getAssurances() } catch { assurances.value = [] }
+  try { assurances.value = await getAssurances() } catch (e) {
+    assurances.value = []
+    notifyError(formatApiError(e, 'Impossible de charger les assurances.'))
+  }
 }
 
 const submitAssurance = async () => {
@@ -527,8 +569,9 @@ const loadCommandesAFacturer = async () => {
   if (!canManageBilling.value) return
   try {
     commandesAFacturer.value = await getCommandesPharmacieAFacturer()
-  } catch {
+  } catch (e) {
     commandesAFacturer.value = []
+    notifyError(formatApiError(e, 'Impossible de charger les commandes à facturer.'))
   }
 }
 
@@ -568,20 +611,36 @@ const submitFacturerCommande = () => {
 
 const loadFactures = async () => {
   try {
-    const data = await getFactures()
-    factures.value = data
-    
-    stats.value.total_factures = data.length
-    stats.value.en_attente = data.filter(f => f.statut === 'EN_ATTENTE' || f.statut === 'PARTIELLEMENT_PAYEE').length
-    stats.value.payees = data.filter(f => f.statut === 'PAYEE').length
-    stats.value.ca = data.filter(f => f.statut === 'PAYEE').reduce((sum, f) => sum + f.montant_apres_reduction, 0)
+    const data = await getFactures(facturesPage.value, 25)
+    factures.value = data.items || []
+    facturesTotalPages.value = data.pages || 1
+    facturesTotal.value = data.total || 0
+
+    if (canManageBilling.value) {
+      try {
+        const s = await getFacturesStats()
+        stats.value = s
+      } catch {
+        // Les stats sont secondaires à l'affichage de la liste ; un échec ici
+        // ne doit pas empêcher de voir les factures elles-mêmes.
+      }
+    }
   } catch (error) {
-    console.error('Erreur chargement factures:', error)
+    notifyError(formatApiError(error, 'Impossible de charger les factures.'))
   }
 }
 
+const goToFacturesPage = (p) => {
+  if (p < 1 || p > facturesTotalPages.value) return
+  facturesPage.value = p
+  loadFactures()
+}
+
 const loadJournal = async () => {
-  try { journal.value = await getJournalComptable() } catch { journal.value = [] }
+  try { journal.value = await getJournalComptable() } catch (e) {
+    journal.value = []
+    notifyError(formatApiError(e, 'Impossible de charger le journal comptable.'))
+  }
 }
 
 watch(showJournal, (v) => { if (v) loadJournal() })
@@ -608,7 +667,14 @@ const closeDetailModal = () => {
 const openPaymentModal = (facture) => {
   selectedFacture.value = facture
   const defaultMode = canPayMobile.value ? 'MTN' : 'ESPECES'
-  payment.value = { facture_id: facture.id, montant: facture.montant_restant, mode_paiement: defaultMode, reference: '' }
+  payment.value = {
+    facture_id: facture.id,
+    montant: facture.montant_restant,
+    mode_paiement: defaultMode,
+    reference: '',
+    code_confirmation: '',
+    telephone: '',
+  }
   showPaymentModal.value = true
 }
 
@@ -619,7 +685,19 @@ const closePaymentModal = () => {
 
 const submitPayment = async () => {
   try {
-    await addPaiement(payment.value.facture_id, payment.value)
+    const payload = {
+      montant: payment.value.montant,
+      mode_paiement: payment.value.mode_paiement,
+      reference: payment.value.reference,
+      code_confirmation: payment.value.code_confirmation || undefined,
+      payment_details: payment.value.mode_paiement === 'CARTE'
+        ? { card_number: payment.value.reference }
+        : undefined,
+    }
+    if (['MTN', 'AIRTEL', 'ORANGE'].includes(payment.value.mode_paiement)) {
+      payload.reference = `${payment.value.mode_paiement}-${payment.value.telephone}-${Date.now().toString().slice(-6)}`
+    }
+    await addPaiement(payment.value.facture_id, payload)
     notifySuccess('Paiement enregistré')
     closePaymentModal()
     loadFactures()

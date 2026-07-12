@@ -31,7 +31,7 @@ def test_fhir_patient_bundle(client):
 def test_fhir_encounter_and_practitioner(client):
     user = User.objects.create_user('dr_fhir', 'dr_fhir@test.com', 'pass123')
     Role.objects.create(user=user, role='MEDECIN')
-    med = Medecin.objects.create(user=user, specialite='Généraliste', telephone='08', email='dr_fhir@test.com')
+    med = user.medecin_profile
     patient = Patient.objects.create(nom='Enc', prenom='Test', telephone='0833333333')
     from clinical.models import Batiment, Service, Chambre, Lit, Hospitalisation
     bat = Batiment.objects.create(nom='A')
@@ -57,7 +57,7 @@ def test_cim10_and_consultation(client):
     Role.objects.create(user=user, role='MEDECIN')
     cim = CodeCIM10.objects.create(code='Z00.0', libelle='Examen médical général', chapitre='XXI')
     patient = Patient.objects.create(nom='A', prenom='B', telephone='0822222222')
-    med = Medecin.objects.create(user=user, specialite='Généraliste', telephone='08', email='doc@test.com')
+    med = user.medecin_profile
     Consultation.objects.create(patient=patient, medecin=med, code_cim10=cim)
     client.force_login(user)
     r = client.get('/api/v1/consultations/cim10')

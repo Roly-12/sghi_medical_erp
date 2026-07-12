@@ -27,7 +27,7 @@
 
     <!-- Rendez-vous prioritaires (IA) -->
     <div class="sghi-card p-5">
-      <div class="flex justify-between items-center mb-4">
+      <div class="sghi-page-header mb-4">
         <div>
           <h3 class="font-semibold text-sghi-ink flex items-center gap-2">
             <span class="material-symbols-outlined text-sghi-teal">smart_toy</span>
@@ -119,7 +119,7 @@
         v-for="card in cards"
         :key="card.to"
         :to="card.to"
-        class="sghi-card sghi-card-hover p-6 group block"
+        class="sghi-card sghi-card-hover p-4 sm:p-6 group block"
       >
         <div class="w-11 h-11 rounded-xl bg-sghi-teal-soft text-sghi-teal flex items-center justify-center mb-4 group-hover:bg-sghi-teal group-hover:text-white transition">
           <span class="material-symbols-outlined">{{ card.icon }}</span>
@@ -145,7 +145,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { getRendezVousPrioritaires, getMesStatistiques } from '../api'
+import { getRendezVousPrioritaires, getMesStatistiques, formatApiError } from '../api'
+import { notifyError } from '../utils/notify'
 import { setStaffPatientPreview } from '../utils/auth'
 import RoleStatsCharts from '../components/RoleStatsCharts.vue'
 
@@ -199,7 +200,9 @@ onMounted(async () => {
       prescriptions: data.nb_prescriptions || 0,
       consultations: data.nb_consultations || 0
     }
-  } catch (e) { console.error('Erreur stats médecin:', e) }
+  } catch (e) {
+    notifyError(formatApiError(e, 'Impossible de charger vos statistiques.'))
+  }
 
   // Charger les RDV prioritaires
   loadingRdv.value = true
@@ -207,7 +210,7 @@ onMounted(async () => {
     const data = await getRendezVousPrioritaires()
     rendezVousPrioritaires.value = Array.isArray(data) ? data : []
   } catch (error) {
-    console.error('Erreur chargement des rendez-vous prioritaires:', error)
+    notifyError(formatApiError(error, 'Impossible de charger les rendez-vous prioritaires.'))
     rendezVousPrioritaires.value = []
   } finally {
     loadingRdv.value = false

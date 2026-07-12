@@ -76,6 +76,8 @@ import {
   getConversations, creerConversation, envoyerMessage, getMessages, getPublicDoctors,
 } from '../api'
 import { getUserRole } from '../utils/auth'
+import { useEventStream } from '../composables/useEventStream'
+import { resetUnreadMessages } from '../composables/unreadMessages'
 
 const isMedecin = computed(() => getUserRole() === 'MEDECIN')
 const conversations = ref([])
@@ -106,6 +108,8 @@ const selectConv = async (c) => {
   } catch {
     messages.value = []
   }
+  // L'utilisateur consulte effectivement ses messages : le badge n'a plus lieu d'être.
+  if (!isMedecin.value) resetUnreadMessages()
 }
 
 const startConversation = async () => {
@@ -127,6 +131,22 @@ const send = async () => {
   draft.value = ''
   messages.value = await getMessages(active.value.id)
 }
+
+// Temps réel : un nouveau message arrive sans qu'il soit nécessaire de recharger
+// la page. S'il concerne la conversation actuellement ouverte, on l'ajoute
+// directement à l'affichage ; sinon on rafraîchit juste la liste des conversations
+// (pour faire remonter le "dernier message" et l'ordre).
+useEventStream({
+  onMessage: (data) => {
+    // Le backend émet un événement "message" par message reçu (voir sghi/sse.py),
+    // avec les champs du message directement à la racine (pas de wrapper "messages").
+    if (active.value && data.conversation_id === active.value.id) {
+      getMessages(active.value.id).then((m) => { messages.value = m }).catch(() => {})
+      if (!isMedecin.value) resetUnreadMessages()
+    }
+    load()
+  },
+})
 
 onMounted(async () => {
   if (!isMedecin.value) {

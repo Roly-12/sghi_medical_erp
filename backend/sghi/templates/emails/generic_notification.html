@@ -1,34 +1,49 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ subject }}</title>
-    <style>
-        body { font-family: Arial, sans-serif; color: #333333; margin: 0; padding: 0; }
-        .container { width: 100%; max-width: 600px; margin: 0 auto; padding: 20px; }
-        .header { background: #003b72; color: white; padding: 20px; text-align: center; }
-        .content { background: #ffffff; padding: 20px; border: 1px solid #dddddd; }
-        .footer { margin-top: 30px; font-size: 12px; color: #777777; text-align: center; }
-        .button { display: inline-block; background: #003b72; color: #ffffff; padding: 12px 18px; text-decoration: none; border-radius: 4px; }
-    </style>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{{ subject|default:titre }}</title>
 </head>
-<body>
-    <div class="container">
-        <div class="header">
-            <h1>SGHI Medical ERP</h1>
-        </div>
-        <div class="content">
-            <p>{{ message }}</p>
-            {% if lien %}
-                <p><a href="{{ lien }}" class="button">Voir le détail</a></p>
+<body style="margin:0;padding:0;background:#efe3d1;font-family:'Segoe UI',Arial,sans-serif;color:#0f1f1c">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#efe3d1;padding:32px 16px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(15,31,28,.08)">
+        <tr>
+          <td style="background:linear-gradient(135deg,{{ couleur_primaire|default:'#0d5c52' }} 0%,#0a4a42 100%);padding:28px 32px;text-align:center">
+            {% if logo_src %}
+            <img src="{{ logo_src }}" alt="{{ nom_site }}" style="max-height:56px;max-width:180px;margin-bottom:12px"/>
             {% endif %}
-            <p>Cordialement,</p>
-            <p><strong>{{ signature }}</strong></p>
-        </div>
-        <div class="footer">
-            <p>Ne répondez pas à cet email directement. Ceci est un message généré automatiquement.</p>
-        </div>
-    </div>
+            <p style="margin:0;color:#ffffff;font-size:20px;font-weight:700">{{ nom_site }}</p>
+            <p style="margin:6px 0 0;color:rgba(255,255,255,.75);font-size:12px;letter-spacing:.08em;text-transform:uppercase">CHU · Brazzaville</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 32px 8px">
+            <h1 style="margin:0 0 12px;font-size:22px;color:#0f1f1c;text-align:center">{{ titre|default:subject }}</h1>
+            <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4a5f5a;text-align:center">{{ intro|default:message }}</p>
+          </td>
+        </tr>
+        {% if lien %}
+        <tr>
+          <td style="padding:0 32px 24px;text-align:center">
+            <a href="{{ lien }}" style="display:inline-block;background:{{ couleur_primaire|default:'#0d5c52' }};color:#fff;padding:12px 22px;text-decoration:none;border-radius:999px;font-weight:600">Voir le détail</a>
+          </td>
+        </tr>
+        {% endif %}
+        <tr>
+          <td style="padding:0 32px 28px;text-align:center;color:#4a5f5a;font-size:13px">
+            <p style="margin:0">Cordialement,<br><strong>{{ nom_site }}</strong></p>
+            {% if site_telephone %}<p style="margin:8px 0 0;font-size:12px">Tel : {{ site_telephone }}</p>{% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#f4efea;padding:16px 32px;text-align:center;font-size:11px;color:#7a9e8e">
+            Message automatique — ne pas répondre directement.<br>© {{ annee }} {{ nom_site }}
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
 </body>
 </html>

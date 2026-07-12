@@ -1,7 +1,11 @@
 """Authentification unifiée session Django + JWT Bearer pour Django Ninja."""
+import logging
+
 from django.contrib.auth.models import User
 
 from .jwt_auth import decode_token
+
+logger = logging.getLogger(__name__)
 
 
 def get_request_user(request):
@@ -16,8 +20,13 @@ def get_request_user(request):
             payload = decode_token(token)
             if payload.get('type') == 'access':
                 return User.objects.get(id=payload['user_id'])
-        except (User.DoesNotExist, Exception):
-            pass
+        except User.DoesNotExist:
+            logger.warning('JWT valide mais user_id introuvable (utilisateur supprimé ?)')
+        except Exception as e:
+            # On ne révèle jamais à l'appelant pourquoi l'auth a échoué (token expiré,
+            # signature invalide, malformé...) — mais on le journalise pour pouvoir
+            # diagnostiquer un problème systémique (ex: mauvaise clé de signature).
+            logger.warning('Échec décodage JWT Bearer : %s: %s', type(e).__name__, e)
     return None
 
 

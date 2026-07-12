@@ -32,7 +32,11 @@ def test_create_assurance_staff(client):
 def test_patient_sees_own_factures(client):
     user = User.objects.create_user('fact@test.com', 'fact@test.com', 'pass12345')
     Role.objects.create(user=user, role='PATIENT')
-    patient = Patient.objects.create(user=user, nom='Fact', prenom='Pat', telephone='081', email='fact@test.com')
+    patient = user.patient_profile
+    patient.nom = 'Fact'
+    patient.prenom = 'Pat'
+    patient.telephone = '081'
+    patient.save(update_fields=['nom', 'prenom', 'telephone'])
     Facture.objects.create(patient=patient, date_echeance=timezone.now().date() + timedelta(days=30))
     client.force_login(user)
     response = client.get('/api/v1/billing/factures')

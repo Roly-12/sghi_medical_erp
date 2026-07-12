@@ -1,18 +1,19 @@
-from ninja import Router
+from ninja import Router, Schema
 from datetime import datetime
 from typing import List, Optional
 import csv
 import io
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
-from django.db import transaction
+from django.db import transaction, IntegrityError
+from django.db.models import Q
+from ninja.errors import HttpError
 from .models import Examen, TypeExamen, ResultatExamen
 from clinical.models import Patient, Medecin
 
 router = Router()
 
 # ========== SCHÉMAS ==========
-from ninja import Schema  # noqa: E402
 
 class TypeExamenOut(Schema):
     id: int
@@ -20,6 +21,12 @@ class TypeExamenOut(Schema):
     code: str
     prix: float
     delai_resultat_heures: int
+
+class TypeExamenIn(Schema):
+    nom: str
+    code: str
+    prix: float
+    delai_resultat_heures: int = 24
 
 class ExamenIn(Schema):
     patient_id: int
@@ -38,6 +45,10 @@ class ExamenOut(Schema):
     date_prescription: datetime
     ordonnance_externe: bool
 
+class ExamenValidationOut(ExamenOut):
+    urgent: bool = False
+    resultat_apercu: str = ""
+
 class ResultatIn(Schema):
     resultat: str
     valeurs: dict = {}
@@ -50,6 +61,9 @@ class ResultatOut(Schema):
     valeurs: dict
     commentaire: str
     date_validation: datetime
+
+class StatutUpdateIn(Schema):
+    statut: str
 
 from sghi.api_guards import guard_lab_staff, guard_patient_or_lab_staff  # noqa: E402
 from sghi.api_auth import get_request_user, get_user_role  # noqa: E402
@@ -72,16 +86,23 @@ def get_types_examen(request):
     } for t in types]
 
 @router.post("/types")
-def create_type_examen(request, payload: dict):
+def create_type_examen(request, payload: TypeExamenIn):
     _, st, body = guard_lab_staff(request)
     if st:
         return st, body
-    type_exam = TypeExamen.objects.create(
-        nom=payload['nom'],
-        code=payload['code'],
-        prix=payload['prix'],
-        delai_resultat_heures=payload.get('delai_resultat_heures', 24)
-    )
+    nom = (payload.nom or '').strip()
+    code = (payload.code or '').strip().upper()
+    if not nom or not code:
+        return 400, {"success": False, "error": "Le nom et le code sont obligatoires."}
+    try:
+        type_exam = TypeExamen.objects.create(
+            nom=nom,
+            code=code,
+            prix=payload.prix,
+            delai_resultat_heures=payload.delai_resultat_heures,
+        )
+    except IntegrityError:
+        return 400, {"success": False, "error": f"Le code « {code} » est déjà utilisé."}
     return {"id": type_exam.id, "success": True}
 
 @router.get("/examens/export")
@@ -127,15 +148,99 @@ def export_examens(
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
-@router.get("/examens", response=List[ExamenOut])
-def get_examens(request, patient_id: Optional[int] = None):
+@router.get("/examens")
+def get_examens(request, patient_id: Optional[int] = None, page: int = 1, page_size: int = 25):
     _, st, body = guard_lab_staff(request)
     if st:
         return st, body
-    examens = Examen.objects.select_related('patient', 'medecin', 'type_examen')
+    examens = Examen.objects.select_related('patient', 'medecin', 'type_examen').order_by('-date_prescription')
     if patient_id:
         examens = examens.filter(patient_id=patient_id)
-    
+
+    p = paginate_queryset(examens, page, page_size)
+    p["items"] = [{
+        "id": e.id,
+        "patient": f"{e.patient.nom} {e.patient.prenom}",
+        "patient_id": e.patient.id,
+        "medecin": f"Dr {e.medecin.user.last_name}",
+        "type_examen": e.type_examen.nom,
+        "statut": e.statut,
+        "date_prescription": e.date_prescription.isoformat(),
+        "ordonnance_externe": e.ordonnance_externe,
+    } for e in p["items"]]
+    return p
+
+
+@router.get("/examens/stats")
+def get_examens_stats(request):
+    """Statistiques globales des examens (à valider, en attente, validés, taux),
+    calculées côté base de données — utilisé par BiologisteHub.vue, évite de
+    charger tous les examens côté client juste pour ces chiffres."""
+    _, st, body = guard_lab_staff(request)
+    if st:
+        return st, body
+
+    qs = Examen.objects.all()
+    total = qs.count()
+    a_valider_biologiste = qs.filter(
+        Q(statut='VALIDE')
+        | Q(statut='ANALYSE', resultat__isnull=False, resultat__verrouille=False)
+    ).count()
+    a_valider_labo = qs.filter(statut__in=['PRESCRIT', 'EN_COURS', 'AFFECTE']).count()
+    valides = qs.filter(statut__in=['VALIDE', 'PUBLIE']).count()
+    taux = round((valides / total) * 100) if total else 0
+    return {
+        "total": total,
+        "a_valider": a_valider_biologiste,
+        "a_valider_biologiste": a_valider_biologiste,
+        "a_valider_labo": a_valider_labo,
+        "en_attente": a_valider_labo,
+        "valides": valides,
+        "taux": taux,
+    }
+
+
+@router.get("/examens/a-valider", response=List[ExamenValidationOut])
+def get_examens_a_valider(request):
+    """Examens avec résultat saisi, en attente de validation biologiste."""
+    _, st, body = guard_lab_staff(request)
+    if st:
+        return st, body
+    examens = (
+        Examen.objects.filter(
+            Q(statut='VALIDE')
+            | Q(statut='ANALYSE', resultat__isnull=False, resultat__verrouille=False)
+        )
+        .select_related('patient', 'medecin__user', 'type_examen')
+        .prefetch_related('resultat')
+        .order_by('-urgent_priority', 'date_prescription')
+    )
+    items = []
+    for e in examens:
+        res = getattr(e, 'resultat', None)
+        apercu = (res.resultat[:120] + '…') if res and len(res.resultat) > 120 else (res.resultat if res else '')
+        items.append({
+            "id": e.id,
+            "patient": f"{e.patient.nom} {e.patient.prenom}",
+            "patient_id": e.patient.id,
+            "medecin": f"Dr {e.medecin.user.last_name}",
+            "type_examen": e.type_examen.nom,
+            "statut": e.statut,
+            "date_prescription": e.date_prescription,
+            "ordonnance_externe": e.ordonnance_externe,
+            "urgent": e.urgent_priority > 0,
+            "resultat_apercu": apercu,
+        })
+    return items
+
+
+@router.get("/examens/en-attente", response=List[ExamenOut])
+def get_examens_en_attente(request):
+    """Liste des examens en attente de résultat (laborantin)."""
+    _, st, body = guard_lab_staff(request)
+    if st:
+        return st, body
+    examens = Examen.objects.filter(statut__in=['PRESCRIT', 'EN_COURS', 'AFFECTE']).select_related('patient', 'type_examen')
     return [{
         "id": e.id,
         "patient": f"{e.patient.nom} {e.patient.prenom}",
@@ -144,8 +249,9 @@ def get_examens(request, patient_id: Optional[int] = None):
         "type_examen": e.type_examen.nom,
         "statut": e.statut,
         "date_prescription": e.date_prescription,
-        "ordonnance_externe": e.ordonnance_externe,
+        "ordonnance_externe": e.ordonnance_externe
     } for e in examens]
+
 
 @router.get("/examens/{examen_id}", response=ExamenOut)
 def get_examen(request, examen_id: int):
@@ -171,26 +277,20 @@ def create_examen(request, payload: ExamenIn):
     if st:
         return st, body
     patient = get_object_or_404(Patient, id=payload.patient_id)
-    from billing.services import verifier_eligibilite_examen
-
-    ok, msg = verifier_eligibilite_examen(patient.id)
-    if not ok:
-        return 403, {"success": False, "error": msg}
-
     medecin = get_object_or_404(Medecin, id=payload.medecin_id)
     type_examen = get_object_or_404(TypeExamen, id=payload.type_examen_id)
-    
+
     examen = Examen.objects.create(
         patient=patient,
         medecin=medecin,
         type_examen=type_examen,
-        ordonnance_externe=payload.ordonnance_externe
+        ordonnance_externe=payload.ordonnance_externe,
     )
-    
+
     return {
         "id": examen.id,
         "success": True,
-        "message": "Examen prescrit avec succès"
+        "message": "Examen prescrit avec succès",
     }
 
 @router.get("/examens/patient/{patient_id}", response=List[ExamenOut])
@@ -210,26 +310,8 @@ def get_examens_by_patient(request, patient_id: int):
         "ordonnance_externe": e.ordonnance_externe
     } for e in examens]
 
-@router.get("/examens/en-attente", response=List[ExamenOut])
-def get_examens_en_attente(request):
-    """Liste des examens en attente de résultat"""
-    _, st, body = guard_lab_staff(request)
-    if st:
-        return st, body
-    examens = Examen.objects.filter(statut__in=['PRESCRIT', 'EN_COURS', 'AFFECTE']).select_related('patient', 'type_examen')
-    return [{
-        "id": e.id,
-        "patient": f"{e.patient.nom} {e.patient.prenom}",
-        "patient_id": e.patient.id,
-        "medecin": f"Dr {e.medecin.user.last_name}",
-        "type_examen": e.type_examen.nom,
-        "statut": e.statut,
-        "date_prescription": e.date_prescription,
-        "ordonnance_externe": e.ordonnance_externe
-    } for e in examens]
-
 @router.post("/examens/{examen_id}/affectation")
-def affecter_examen(request, examen_id: int, payload: dict = None):
+def affecter_examen(request, examen_id: int):
     from sghi.api_auth import require_staff, get_request_user
     _, st, body = require_staff(request)
     if st:
@@ -262,11 +344,11 @@ def add_resultat(request, examen_id: int, payload: ResultatIn):
     user = get_request_user(request)
     role = get_user_role(user)
     if role not in ('LABORANTIN', 'BIOLOGISTE', 'ADMIN', 'SUPER_ADMIN') and not user.is_superuser:
-        return 403, {"success": False, "error": "Non autorisé"}
+        raise HttpError(403, "Non autorisé")
 
     examen = get_object_or_404(Examen, id=examen_id)
     if hasattr(examen, 'resultat') and examen.resultat.verrouille:
-        return {"success": False, "error": "Résultat verrouillé"}
+        raise HttpError(400, "Résultat verrouillé — modification impossible.")
 
     now = timezone.now()
     if not examen.tat_started_at:
@@ -311,17 +393,27 @@ def add_resultat(request, examen_id: int, payload: ResultatIn):
 @transaction.atomic
 def valider_biologiste(request, examen_id: int):
     from sghi.api_auth import get_request_user, get_user_role
+    from django.utils import timezone
+
     user = get_request_user(request)
     role = get_user_role(user)
     if role not in ('BIOLOGISTE', 'ADMIN', 'SUPER_ADMIN') and not user.is_superuser:
-        return 403, {"success": False, "error": "Validation réservée au biologiste"}
+        raise HttpError(403, "Validation réservée au biologiste")
 
     examen = get_object_or_404(Examen, id=examen_id)
-    resultat = get_object_or_404(ResultatExamen, examen=examen)
+    if examen.statut != 'ANALYSE':
+        raise HttpError(400, "Cet examen n'est pas prêt pour la validation biologique.")
+
+    resultat = ResultatExamen.objects.filter(examen=examen).first()
+    if not resultat:
+        raise HttpError(400, "Aucun résultat saisi — le laborantin doit d'abord enregistrer l'analyse.")
+    if resultat.verrouille:
+        raise HttpError(400, "Ce résultat a déjà été validé.")
+
     resultat.valider_biologiste(user)
     examen.statut = 'VALIDE'
-    examen.date_resultat = datetime.now()
-    examen.save()
+    examen.date_resultat = timezone.now()
+    examen.save(update_fields=['statut', 'date_resultat'])
     return {"success": True, "statut": examen.statut}
 
 @router.post("/examens/{examen_id}/publier")
@@ -331,7 +423,7 @@ def publier_examen(request, examen_id: int):
         return st, body
     examen = get_object_or_404(Examen, id=examen_id)
     if examen.statut != 'VALIDE':
-        return {"success": False, "error": "Validation biologiste requise"}
+        raise HttpError(400, "Validation biologiste requise avant publication.")
     examen.statut = 'PUBLIE'
     examen.save(update_fields=['statut'])
     if examen.patient.email:
@@ -390,8 +482,10 @@ def get_resultat(request, examen_id: int):
     user = get_request_user(request)
     role = get_user_role(user)
     if role == 'PATIENT' and examen.statut != 'PUBLIE':
-        return 403, {"success": False, "error": "Résultats non encore publiés"}
-    resultat = get_object_or_404(ResultatExamen, examen=examen)
+        raise HttpError(403, "Résultats non encore publiés")
+    resultat = ResultatExamen.objects.filter(examen=examen).first()
+    if not resultat:
+        raise HttpError(404, "Aucun résultat enregistré pour cet examen.")
     
     return {
         "id": resultat.id,
@@ -426,12 +520,12 @@ def download_resultat_pdf(request, examen_id: int):
     return HttpResponse(html, content_type='text/html; charset=utf-8')
 
 @router.put("/examens/{examen_id}/statut")
-def update_statut(request, examen_id: int, payload: dict):
+def update_statut(request, examen_id: int, payload: StatutUpdateIn):
     _, st, body = guard_lab_staff(request)
     if st:
         return st, body
     examen = get_object_or_404(Examen, id=examen_id)
-    nouveau_statut = payload.get('statut')
+    nouveau_statut = payload.statut
     
     if nouveau_statut in ['PRESCRIT', 'EN_COURS', 'ANALYSE', 'VALIDE', 'PUBLIE']:
         examen.statut = nouveau_statut

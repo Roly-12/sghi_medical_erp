@@ -4,7 +4,7 @@
       <div
         v-for="toast in toasts"
         :key="toast.id"
-        :class="['p-4 rounded-lg shadow-lg flex items-center gap-3 min-w-[300px]', toastClass(toast.type)]"
+        :class="['p-4 rounded-lg shadow-lg flex items-center gap-3 min-w-80', toastClass(toast.type)]"
       >
         <span class="material-symbols-outlined">{{ iconFor(toast.type) }}</span>
         <span class="flex-1 text-sm">{{ toast.message }}</span>

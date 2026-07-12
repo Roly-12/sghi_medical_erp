@@ -23,7 +23,9 @@ class _AboutScreenState extends State<AboutScreen> {
   Future<void> _load() async {
     try {
       _site = await _api.getParametresSite();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AboutScreen: échec chargement paramètres site ($e) — valeurs par défaut utilisées.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 

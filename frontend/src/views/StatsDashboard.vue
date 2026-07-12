@@ -26,7 +26,7 @@
     <div class="sghi-card p-5">
       <h3 class="font-semibold text-sghi-ink">Prévision 3 mois</h3>
       <canvas id="forecastChart" class="max-h-64 w-full"></canvas>
-      <div class="mt-4 grid grid-cols-3 gap-4 text-sm">
+      <div class="mt-4 sghi-grid-3 gap-4 text-sm">
         <div class="text-center">
           <p class="text-sghi-muted">Mois 1</p>
           <p class="font-bold">{{ forecast.nextMonth }} consultations</p>

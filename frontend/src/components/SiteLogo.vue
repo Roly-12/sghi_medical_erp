@@ -23,7 +23,8 @@ import { resolveLogoUrl } from '../utils/siteBranding'
 
 const props = defineProps({
   size: { type: String, default: 'md' },
-  variant: { type: String, default: 'light' },
+  /** default = fond clair (texte noir) ; on-dark = fond foncé/teal (texte blanc) */
+  variant: { type: String, default: 'default' },
   showText: { type: Boolean, default: true },
 })
 
@@ -40,7 +41,9 @@ const sizes = {
 const iconClass = computed(() => sizes[props.size]?.icon || sizes.md.icon)
 const textClass = computed(() => {
   const base = sizes[props.size]?.text || sizes.md.text
-  return props.variant === 'dark' ? `${base} text-sghi-ink dark:text-white` : `${base} text-white`
+  return props.variant === 'on-dark'
+    ? `${base} text-white`
+    : `${base} text-sghi-ink`
 })
 const imageClass = computed(() => sizes[props.size]?.image || sizes.md.image)
 const containerClass = computed(() => '')

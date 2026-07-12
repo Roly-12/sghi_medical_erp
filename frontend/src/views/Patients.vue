@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 class="text-2xl font-semibold text-slate-900">Patients</h2>
+        <h2 class="sghi-title-responsive text-slate-900">Patients</h2>
         <p class="text-sm text-slate-500">Gestion des dossiers patients</p>
       </div>
       <button @click="showForm = !showForm" class="rounded-xl bg-indigo-600 px-4 py-2 text-white">
@@ -16,7 +16,7 @@
         Verrouillage optimiste — version dossier : <strong>v{{ editingVersion }}</strong>
         (rechargez si un collègue a modifié entre-temps)
       </p>
-      <form class="grid gap-3 md:grid-cols-2" @submit.prevent="submit">
+      <form class="sghi-form-grid" @submit.prevent="submit">
         <input v-model="form.nom" placeholder="Nom" class="rounded-lg border px-3 py-2" required />
         <input v-model="form.prenom" placeholder="Prénom" class="rounded-lg border px-3 py-2" required />
         <input v-model="form.telephone" placeholder="Téléphone" class="rounded-lg border px-3 py-2" required />
@@ -26,28 +26,33 @@
     </div>
 
     <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-      <table class="min-w-full text-left text-sm text-slate-600">
-        <thead class="bg-slate-50 text-slate-700">
-          <tr>
-            <th class="px-6 py-4">Nom</th>
-            <th class="px-6 py-4">Téléphone</th>
-            <th class="px-6 py-4">Email</th>
-            <th class="px-6 py-4">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="patient in patients" :key="patient.id" class="border-t border-slate-100 hover:bg-slate-50">
-            <td class="px-6 py-4 font-medium text-slate-900">{{ patient.nom }} {{ patient.prenom }}</td>
-            <td class="px-6 py-4">{{ patient.telephone }}</td>
-            <td class="px-6 py-4">{{ patient.email || '-' }}</td>
-            <td class="px-6 py-4 space-x-2">
-              <button @click="editPatient(patient)" class="text-indigo-600">Modifier</button>
-              <button @click="removePatient(patient.id)" class="text-red-600">Supprimer</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-if="total > pageSize" class="flex justify-between items-center px-6 py-4 border-t">
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-sm text-slate-600">
+          <thead class="bg-slate-50 text-slate-700">
+            <tr>
+              <th class="px-6 py-4">Nom</th>
+              <th class="px-6 py-4 hidden sm:table-cell">Téléphone</th>
+              <th class="px-6 py-4 hidden md:table-cell">Email</th>
+              <th class="px-6 py-4">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="patient in patients" :key="patient.id" class="border-t border-slate-100 hover:bg-slate-50">
+              <td class="px-6 py-4 font-medium text-slate-900">
+                {{ patient.nom }} {{ patient.prenom }}
+                <div class="sm:hidden text-xs text-slate-400 mt-0.5">{{ patient.telephone }}</div>
+              </td>
+              <td class="px-6 py-4 hidden sm:table-cell">{{ patient.telephone }}</td>
+              <td class="px-6 py-4 hidden md:table-cell">{{ patient.email || '-' }}</td>
+              <td class="px-6 py-4 space-x-2">
+                <button @click="editPatient(patient)" class="text-indigo-600">Modifier</button>
+                <button @click="removePatient(patient.id)" class="text-red-600">Supprimer</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="total > pageSize" class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 px-4 sm:px-6 py-4 border-t">
         <span class="text-sm text-slate-500">{{ patients.length }} / {{ total }} patients</span>
         <div class="flex gap-2">
           <button :disabled="page <= 1" @click="changePage(page - 1)" class="px-3 py-1 border rounded-lg disabled:opacity-40">Préc.</button>

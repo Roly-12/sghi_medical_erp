@@ -94,7 +94,7 @@
             </form>
             {% endif %}
             {% if r.statut != 'ANNULE' and r.statut != 'TERMINE' %}
-            <form method="post" onsubmit="return confirm('Annuler ce rendez-vous ? Le patient sera notifié par email.')">{% csrf_token %}
+            <form method="post">{% csrf_token %}
               <input type="hidden" name="id" value="{{ r.id }}"/>
               <input type="hidden" name="action" value="annuler"/>
               <button type="submit" class="rdv-btn rdv-btn-cancel">

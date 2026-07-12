@@ -42,7 +42,7 @@ def test_hl7_parse_adt(client, staff_user):
 def test_agenda_staff_list(client, staff_user):
     user = User.objects.create_user('dr_ag', 'dr_ag@test.com', 'pass')
     Role.objects.create(user=user, role='MEDECIN')
-    med = Medecin.objects.create(user=user, specialite='Généraliste', telephone='08', email='dr_ag@test.com')
+    med = user.medecin_profile
     patient = Patient.objects.create(nom='Ag', prenom='Test', telephone='0844444444')
     RendezVous.objects.create(
         patient=patient,

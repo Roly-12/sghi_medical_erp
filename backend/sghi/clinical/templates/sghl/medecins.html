@@ -92,7 +92,7 @@
           <button type="submit" class="SGHI-btn SGHI-btn-outline text-xs py-1.5">Mettre à jour</button>
         </div>
       </form>
-      <form method="post" onsubmit="return confirm('Retirer ce médecin ?')" class="pt-1">{% csrf_token %}
+      <form method="post" data-confirm-title="Supprimer ce médecin ?" class="pt-1">{% csrf_token %}
         <input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ m.id }}"/>
         <button type="submit" class="text-error text-xs font-medium">Supprimer du registre</button>
       </form>

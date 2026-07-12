@@ -1,5 +1,5 @@
 <template>
-  <footer class="mt-12 pt-8 pb-6 border-t border-sghi-border">
+  <footer class="mt-auto pt-10 pb-8 border-t border-sghi-border">
     <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-sghi-muted">
       <p class="font-medium text-sghi-ink">{{ siteName }} · Brazzaville, République du Congo</p>
       <nav class="flex items-center gap-6">

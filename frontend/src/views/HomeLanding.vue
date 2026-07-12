@@ -164,7 +164,7 @@
           <article
             v-for="(step, i) in journey"
             :key="step.title"
-            class="sghi-card p-6 relative"
+            class="sghi-card p-4 sm:p-4 sm:p-6 relative"
           >
             <span class="absolute top-4 right-4 font-display text-4xl font-bold text-sghi-teal/10">{{ i + 1 }}</span>
             <span class="material-symbols-outlined text-sghi-teal text-3xl">{{ step.icon }}</span>
@@ -178,8 +178,20 @@
       </div>
     </section>
 
-    <!-- Médecins -->
-    <section class="py-14 md:py-18 bg-white">
+    <!-- Chiffres clés — dynamiques, dérivés des données réelles chargées -->
+    <section class="py-10 bg-sghi-cream border-y border-sghi-border">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div v-for="stat in liveStats" :key="stat.label" class="text-center">
+          <p class="font-display text-3xl md:text-4xl font-bold text-sghi-teal tabular-nums">
+            {{ stat.display }}
+          </p>
+          <p class="mt-1 text-xs sm:text-sm text-sghi-muted font-medium">{{ stat.label }}</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Médecins — carrousel défilant en continu -->
+    <section class="py-14 md:py-18 bg-white overflow-hidden">
       <div class="max-w-6xl mx-auto px-4 sm:px-6">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
@@ -188,8 +200,25 @@
           </div>
           <router-link to="/medecins" class="sghi-btn-ghost text-sm">Voir tout l'annuaire</router-link>
         </div>
-        <div v-if="doctors.length" class="grid md:grid-cols-3 gap-4">
-          <div v-for="m in doctors.slice(0, 3)" :key="m.id" class="sghi-card sghi-card-hover p-5">
+      </div>
+
+      <div v-if="doctors.length" class="relative">
+        <!-- Voiles de fondu sur les bords pour un défilement propre -->
+        <div class="pointer-events-none absolute inset-y-0 left-0 w-12 sm:w-24 bg-gradient-to-r from-white to-transparent z-10"></div>
+        <div class="pointer-events-none absolute inset-y-0 right-0 w-12 sm:w-24 bg-gradient-to-l from-white to-transparent z-10"></div>
+
+        <div
+          class="flex gap-4 px-4 sm:px-6 doctor-marquee"
+          :class="{ 'pause-marquee': carouselPaused }"
+          @mouseenter="carouselPaused = true"
+          @mouseleave="carouselPaused = false"
+        >
+          <!-- La liste est dupliquée pour un défilement en boucle continue et sans coupure -->
+          <div
+            v-for="(m, i) in [...doctors, ...doctors]"
+            :key="`${m.id}-${i}`"
+            class="sghi-card sghi-card-hover p-5 flex-shrink-0 w-60 sm:w-64"
+          >
             <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-sghi-teal to-[#0a4a42] text-white flex items-center justify-center text-lg font-bold font-display">
               {{ m.prenom?.[0] }}{{ m.nom?.[0] }}
             </div>
@@ -200,8 +229,12 @@
             </router-link>
           </div>
         </div>
-        <p v-else class="text-sghi-muted text-center py-8">Chargement de l'équipe médicale...</p>
       </div>
+      <p v-else-if="doctorsError" class="text-sghi-muted text-center py-8">
+        L'équipe médicale n'a pas pu être chargée.
+        <router-link to="/medecins" class="text-sghi-teal font-semibold hover:underline">Voir l'annuaire complet →</router-link>
+      </p>
+      <p v-else class="text-sghi-muted text-center py-8">Chargement de l'équipe médicale...</p>
     </section>
 
     <!-- Contact & écoute -->
@@ -250,14 +283,16 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import { getPublicDoctors, getSettings } from '../api'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { getPublicDoctors, getSettings, getPublicStats } from '../api'
 
 const siteName = ref('SGHI Medical')
 const siteAddress = ref('CHU — Brazzaville, République du Congo')
 const sitePhone = ref('Accueil & rendez-vous en ligne')
 const doctors = ref([])
+const doctorsError = ref(false)
 const activeSlide = ref(0)
+const carouselPaused = ref(false)
 let slideTimer = null
 
 const slides = [
@@ -359,6 +394,35 @@ const journey = [
   },
 ]
 
+// Chiffres clés affichés dans la bande "dynamique" — dérivés des vraies données
+// chargées (médecins, spécialités, services, patients). Le compte de patients
+// vient de /public/stats (comptage réel en base), jamais d'une valeur inventée.
+const animatedCount = ref(0)
+const realPatientCount = ref(null)
+const liveStats = computed(() => [
+  { label: 'Médecins disponibles', display: doctors.value.length },
+  { label: 'Spécialités couvertes', display: new Set(doctors.value.map(d => d.specialite).filter(Boolean)).size },
+  { label: 'Services hospitaliers', display: departments.length },
+  {
+    label: 'Patients suivis',
+    display: realPatientCount.value === null
+      ? '…'
+      : animatedCount.value.toLocaleString('fr-FR'),
+  },
+])
+
+// Anime le compteur jusqu'à la vraie valeur reçue du backend (effet visuel,
+// mais la valeur finale affichée est toujours la donnée réelle, jamais inventée).
+const animateCounter = (target, duration = 1400) => {
+  const start = performance.now()
+  const step = (now) => {
+    const progress = Math.min((now - start) / duration, 1)
+    animatedCount.value = Math.round(target * (1 - Math.pow(1 - progress, 3)))
+    if (progress < 1) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+
 onMounted(async () => {
   slideTimer = setInterval(() => {
     activeSlide.value = (activeSlide.value + 1) % slides.length
@@ -369,10 +433,23 @@ onMounted(async () => {
     siteName.value = s.nom_site || siteName.value
     if (s.adresse_siege) siteAddress.value = s.adresse_siege
     if (s.telephone_contact) sitePhone.value = `Tél. : ${s.telephone_contact}`
-  } catch (_) {}
+  } catch (e) {
+    console.warn('HomeLanding: paramètres du site indisponibles, valeurs par défaut conservées.', e)
+  }
   try {
     doctors.value = await getPublicDoctors()
-  } catch (_) {}
+  } catch (e) {
+    doctorsError.value = true
+    console.warn('HomeLanding: liste des médecins indisponible.', e)
+  }
+  try {
+    const stats = await getPublicStats()
+    realPatientCount.value = stats.patients_suivis ?? 0
+    animateCounter(realPatientCount.value)
+  } catch (e) {
+    realPatientCount.value = 0
+    console.warn('HomeLanding: statistiques publiques indisponibles.', e)
+  }
 })
 
 onUnmounted(() => {
@@ -392,5 +469,23 @@ onUnmounted(() => {
 .hero-fade-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+
+/* Carrousel médecins — défilement continu, en boucle, mis en pause au survol */
+.doctor-marquee {
+  animation: doctor-scroll 28s linear infinite;
+  width: max-content;
+}
+.doctor-marquee.pause-marquee {
+  animation-play-state: paused;
+}
+@keyframes doctor-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .doctor-marquee {
+    animation: none;
+  }
 }
 </style>

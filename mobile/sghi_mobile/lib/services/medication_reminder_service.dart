@@ -49,6 +49,11 @@ class MedicationReminderService {
     );
   }
 
+  Future<void> cancel(int id) async {
+    if (!_supported) return;
+    await _plugin.cancel(id: id);
+  }
+
   Future<void> cancelAll() async {
     if (!_supported) return;
     await _plugin.cancelAll();

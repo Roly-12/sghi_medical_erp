@@ -1,8 +1,8 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern bg-sghi-cream">
+  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern sghi-app-shell">
     <div class="sghi-card w-full max-w-md p-8 md:p-10">
       <div class="text-center mb-8">
-        <SiteLogo size="xl" variant="light" class="mx-auto mb-4" />
+        <SiteLogo size="xl" class="mx-auto mb-4" />
         <h1 class="font-display text-2xl font-bold text-sghi-ink">Connexion patient</h1>
         <p class="text-sghi-muted text-sm mt-1">{{ siteName }} — vérification MFA par email</p>
       </div>
@@ -33,7 +33,7 @@
             <label class="block text-sm font-medium text-sghi-ink">Mot de passe</label>
             <router-link to="/forgot-password" class="text-xs text-sghi-teal hover:underline">Mot de passe oublié ?</router-link>
           </div>
-          <input v-model="password" type="password" class="sghi-input" placeholder="••••••••" required />
+          <PasswordInput v-model="password" placeholder="••••••••" required />
         </div>
         <button type="submit" :disabled="loading" class="sghi-btn-primary w-full !py-3">
           {{ loading ? 'Connexion...' : 'Se connecter' }}
@@ -66,6 +66,7 @@ import { getHomeRoute, persistUser } from '../utils/auth'
 import { getLoginRedirect } from '../utils/authGate'
 import SiteLogo from '../components/SiteLogo.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
+import PasswordInput from '../components/PasswordInput.vue'
 
 const siteSettings = inject('siteSettings', ref({ nom_site: 'SGHI Medical' }))
 const siteName = computed(() => siteSettings.value?.nom_site || 'SGHI Medical')

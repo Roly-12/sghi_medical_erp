@@ -1,0 +1,43 @@
+# Secrets — ne jamais committer
+.env
+.env.*
+!.env.example
+!.env.production.example
+backend/.env
+backend/.env.production
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Django
+backend/sghi/db.sqlite3
+backend/sghi/media/
+backend/sghi/logs/
+backend/sghi/.fernet_key
+backend/sghi/staticfiles/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+
+# Flutter
+mobile/sghi_mobile/build/
+mobile/sghi_mobile/.dart_tool/
+mobile/sghi_mobile/android/build/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Livrables locaux volumineux (optionnel)
+livrable/

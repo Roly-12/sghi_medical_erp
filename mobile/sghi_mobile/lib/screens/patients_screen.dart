@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../config/app_routes.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
 import '../models/patient.dart';
+import '../widgets/app_scaffold.dart';
 
 class PatientsScreen extends StatefulWidget {
   const PatientsScreen({super.key});
@@ -14,8 +16,9 @@ class PatientsScreen extends StatefulWidget {
 class _PatientsScreenState extends State<PatientsScreen> {
   final _apiService = ApiService();
   final _storageService = StorageService();
-  
-  List<Patient> _patients = [];
+  final _searchCtrl = TextEditingController();
+
+  List<Patient> _allPatients = [];
   bool _isLoading = true;
   bool _isOffline = false;
   String _searchQuery = '';
@@ -26,28 +29,45 @@ class _PatientsScreenState extends State<PatientsScreen> {
     _loadPatients();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Patient> get _filteredPatients {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return _allPatients;
+    return _allPatients.where((p) {
+      final full = '${p.nom} ${p.prenom}'.toLowerCase();
+      return full.contains(q) ||
+          p.nom.toLowerCase().contains(q) ||
+          p.prenom.toLowerCase().contains(q) ||
+          p.telephone.toLowerCase().contains(q) ||
+          p.email.toLowerCase().contains(q);
+    }).toList();
+  }
+
   Future<void> _loadPatients() async {
     setState(() => _isLoading = true);
-    
+
     try {
-      // Tentative de chargement depuis l'API
       final response = await _apiService.getPatients();
-      _patients = response.map((p) => Patient.fromJson(p)).toList();
+      _allPatients = response.map((p) => Patient.fromJson(p)).toList();
       await _storageService.savePatients(response);
       _isOffline = false;
-    } catch (e) {
-      // Mode hors ligne - charger depuis SQLite
+    } catch (_) {
       _isOffline = true;
-      final localPatients = await _storageService.getLocalPatients(search: _searchQuery);
-      _patients = localPatients.map((p) => Patient.fromJson(p)).toList();
+      final localPatients = await _storageService.getLocalPatients();
+      _allPatients = localPatients.map((p) => Patient.fromJson(p)).toList();
     }
-    
-    setState(() => _isLoading = false);
+
+    if (mounted) setState(() => _isLoading = false);
   }
 
   Future<void> _syncPending() async {
     final pending = await _storageService.getPendingOperations();
-    for (var op in pending) {
+    for (final op in pending) {
       try {
         await _apiService.syncPendingOperation(op);
         await _storageService.deletePendingOperation(op['id']);
@@ -95,44 +115,53 @@ class _PatientsScreenState extends State<PatientsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Patients'),
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
-        actions: [
-          if (_isOffline)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: Icon(Icons.offline_bolt, color: Colors.orange),
-            ),
-          IconButton(
-            icon: const Icon(Icons.sync),
-            onPressed: _syncPending,
+    final patients = _filteredPatients;
+
+    return AppScaffold(
+      title: 'Patients',
+      variant: 'staff',
+      actions: [
+        if (_isOffline)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Icon(Icons.offline_bolt, color: Colors.orange),
           ),
-        ],
+        IconButton(
+          icon: const Icon(Icons.sync),
+          onPressed: _syncPending,
+        ),
+      ],
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          final created = await Navigator.pushNamed(context, AppRoutes.patientForm);
+          if (created == true) _loadPatients();
+        },
+        child: const Icon(Icons.add),
       ),
       body: Column(
         children: [
-          // Barre de recherche
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
+              controller: _searchCtrl,
               decoration: InputDecoration(
-                hintText: 'Rechercher un patient...',
+                hintText: 'Rechercher (nom, téléphone, email)…',
                 prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 filled: true,
-                fillColor: Colors.grey.shade50,
               ),
-              onChanged: (value) {
-                _searchQuery = value;
-                _loadPatients();
-              },
+              onChanged: (value) => setState(() => _searchQuery = value),
             ),
           ),
-          
-          // Message offline
           if (_isOffline)
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 12),
@@ -146,31 +175,47 @@ class _PatientsScreenState extends State<PatientsScreen> {
                   Icon(Icons.wifi_off, size: 16, color: Colors.orange.shade700),
                   const SizedBox(width: 8),
                   Text(
-                    'Mode hors ligne - Données locales',
+                    'Mode hors ligne — filtre local',
                     style: TextStyle(color: Colors.orange.shade700, fontSize: 12),
                   ),
                 ],
               ),
             ),
-          
-          // Liste patients
+          if (!_isLoading && _searchQuery.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${patients.length} résultat(s) sur ${_allPatients.length}',
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                ),
+              ),
+            ),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : _patients.isEmpty
-                    ? const Center(child: Text('Aucun patient trouvé'))
+                : patients.isEmpty
+                    ? Center(
+                        child: Text(
+                          _searchQuery.isEmpty
+                              ? 'Aucun patient'
+                              : 'Aucun patient pour « $_searchQuery »',
+                        ),
+                      )
                     : ListView.builder(
-                        itemCount: _patients.length,
+                        padding: const EdgeInsets.only(bottom: 88),
+                        itemCount: patients.length,
                         itemBuilder: (context, index) {
-                          final patient = _patients[index];
+                          final patient = patients[index];
                           return Card(
                             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundColor: Colors.indigo.shade100,
                                 child: Text(
-                                  patient.prenom.isNotEmpty ? patient.prenom[0].toUpperCase() : '?',
-                                  style: TextStyle(color: Colors.indigo.shade700),
+                                  patient.prenom.isNotEmpty
+                                      ? patient.prenom[0].toUpperCase()
+                                      : '?',
                                 ),
                               ),
                               title: Text(patient.fullName),
@@ -186,7 +231,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.qr_code, color: Colors.indigo),
+                                    icon: const Icon(Icons.qr_code),
                                     onPressed: () => _showPatientQR(patient),
                                   ),
                                   IconButton(
@@ -194,7 +239,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
                                     onPressed: () {
                                       Navigator.pushNamed(
                                         context,
-                                        '/patient-detail',
+                                        AppRoutes.patientDetail,
                                         arguments: patient.id.toString(),
                                       );
                                     },
@@ -207,13 +252,6 @@ class _PatientsScreenState extends State<PatientsScreen> {
                       ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.pushNamed(context, '/add-patient');
-        },
-        backgroundColor: Colors.indigo,
-        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }

@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.utils import timezone
 from ninja import Router, Schema
+from ninja.errors import HttpError
 
 from clinical.models import (
     Patient,
@@ -75,24 +76,8 @@ class ConsentementIn(Schema):
     accepte: bool
 
 
-@router.post("/push/register")
-def register_push_token(request, payload: PushTokenIn):
-    user, st, body = require_auth(request)
-    if st:
-        return st, body
-    PushDeviceToken.objects.update_or_create(
-        token=payload.token,
-        defaults={"user": user, "platform": payload.platform, "actif": True},
-    )
-    return {"success": True}
-
-
-@router.get("/push/pending")
-def pending_push_notifications(request):
-    """File d'attente push (mobile interroge périodiquement)."""
-    user, st, body = require_auth(request)
-    if st:
-        return st, body
+def _pending_notifications_for_user(user) -> list:
+    """Notifications push en attente (RDV, rappels médicaments)."""
     notifs = []
     role = get_user_role(user)
     if role == "PATIENT":
@@ -121,6 +106,46 @@ def pending_push_notifications(request):
                     }
                 )
     return notifs
+
+
+@router.post("/push/register")
+def register_push_token(request, payload: PushTokenIn):
+    user, st, body = require_auth(request)
+    if st:
+        return st, body
+    PushDeviceToken.objects.update_or_create(
+        token=payload.token,
+        defaults={"user": user, "platform": payload.platform, "actif": True},
+    )
+    return {"success": True}
+
+
+@router.get("/push/pending")
+def pending_push_notifications(request):
+    """File d'attente push (mobile interroge périodiquement)."""
+    user, st, body = require_auth(request)
+    if st:
+        return st, body
+    return _pending_notifications_for_user(user)
+
+
+@router.get("/notifications")
+def mobile_notifications(request):
+    """Alias Flutter — format liste avec id, title, message, read."""
+    user, st, body = require_auth(request)
+    if st:
+        return st, body
+    raw = _pending_notifications_for_user(user)
+    return [
+        {
+            "id": idx + 1,
+            "type": n.get("type", "info"),
+            "title": n.get("title", "Notification"),
+            "message": n.get("body", ""),
+            "read": False,
+        }
+        for idx, n in enumerate(raw)
+    ]
 
 
 @router.post("/conversations")
@@ -152,8 +177,8 @@ def list_conversations(request):
     elif role == "MEDECIN":
         qs = ConversationMedicale.objects.filter(medecin__user=user, est_active=True)
     else:
-        qs = ConversationMedicale.objects.filter(est_active=True)[:50]
-    qs = qs.select_related("patient", "medecin__user").prefetch_related("messages")
+        qs = ConversationMedicale.objects.filter(est_active=True)
+    qs = qs.select_related("patient", "medecin__user").prefetch_related("messages").order_by("-created_at")[:50]
     return [_serialize_conversation(c) for c in qs]
 
 
@@ -165,7 +190,7 @@ def envoyer_message(request, payload: MessageIn):
         return st, body
     conv = get_object_or_404(ConversationMedicale, id=payload.conversation_id)
     if not _user_can_access_conversation(user, conv):
-        return 403, {"success": False, "error": "Accès refusé à cette conversation"}
+        raise HttpError(403, "Accès refusé à cette conversation")
     msg = MessageMedical.objects.create(
         conversation=conv, auteur=user, contenu=payload.contenu
     )
@@ -173,17 +198,21 @@ def envoyer_message(request, payload: MessageIn):
 
 
 @router.get("/conversations/{conversation_id}/messages")
-def list_messages(request, conversation_id: int):
+def list_messages(request, conversation_id: int, page: int = 1, page_size: int = 50):
+    """Retourne les messages d'une conversation, paginés du plus récent au plus ancien.
+    page_size max = 100. Le client peut demander les pages suivantes pour l'historique."""
     user, st, body = require_auth(request)
     if st:
         return st, body
     conv = get_object_or_404(ConversationMedicale, id=conversation_id)
     if not _user_can_access_conversation(user, conv):
-        return 403, {"success": False, "error": "Accès refusé"}
+        raise HttpError(403, "Accès refusé")
+    from sghi.pagination import paginate_queryset
     msgs = MessageMedical.objects.filter(
         conversation_id=conversation_id
-    ).select_related("auteur")
-    return [
+    ).select_related("auteur").order_by("-created_at")
+    p = paginate_queryset(msgs, page, min(page_size, 100))
+    p["items"] = [
         {
             "id": m.id,
             "auteur": m.auteur.username,
@@ -192,8 +221,13 @@ def list_messages(request, conversation_id: int):
             "date": m.created_at.isoformat(),
             "lu": m.lu,
         }
-        for m in msgs
+        for m in p["items"]
     ]
+    # L'UI chat affiche du plus ancien au plus récent :
+    # on inverse les items ici pour que la page 1 contienne les messages
+    # les plus récents (déjà récupérés), présentés dans l'ordre chronologique.
+    p["items"] = list(reversed(p["items"]))
+    return p
 
 
 @router.post("/consentements")
@@ -228,6 +262,22 @@ def creer_rappel(request, libelle: str, heure_rappel: str):
     return {"success": True}
 
 
+@router.delete("/rappels-medicaments/{rappel_id}")
+def supprimer_rappel(request, rappel_id: int):
+    user, st, body = require_auth(request)
+    if st:
+        return st, body
+    profile = getattr(user, "patient_profile", None)
+    if not profile:
+        return {"success": False, "error": "Patient requis"}
+    updated = RappelMedicament.objects.filter(
+        id=rappel_id, patient=profile, actif=True
+    ).update(actif=False)
+    if not updated:
+        raise HttpError(404, "Rappel introuvable")
+    return {"success": True}
+
+
 class SuiviPostOpIn(Schema):
     jour_post_op: int = 1
     douleur: int = 0
@@ -245,7 +295,7 @@ def mes_constantes_tendances(request):
         return st, body
     profile = getattr(user, "patient_profile", None)
     if not profile:
-        return 403, {"success": False, "error": "Patient requis"}
+        raise HttpError(403, "Patient requis")
     qs = ConstanteVitale.objects.filter(patient=profile).order_by("date_mesure")[:30]
     return {
         "labels": [c.date_mesure.strftime("%d/%m %H:%M") for c in qs],
@@ -263,7 +313,7 @@ def mes_plans_soin(request):
         return st, body
     profile = getattr(user, "patient_profile", None)
     if not profile:
-        return 403, {"success": False, "error": "Patient requis"}
+        raise HttpError(403, "Patient requis")
     qs = PlanSoin.objects.filter(patient=profile, statut="ACTIF")
     return [
         {
@@ -285,7 +335,7 @@ def mes_rappels_medicaments(request):
         return st, body
     profile = getattr(user, "patient_profile", None)
     if not profile:
-        return 403, {"success": False, "error": "Patient requis"}
+        raise HttpError(403, "Patient requis")
     return [
         {
             "id": r.id,
@@ -304,7 +354,7 @@ def mes_suivi_post_op(request):
         return st, body
     profile = getattr(user, "patient_profile", None)
     if not profile:
-        return 403, {"success": False, "error": "Patient requis"}
+        raise HttpError(403, "Patient requis")
     qs = SuiviPostOperatoire.objects.filter(patient=profile)[:30]
     return [
         {
@@ -328,7 +378,7 @@ def creer_suivi_post_op(request, payload: SuiviPostOpIn):
         return st, body
     profile = getattr(user, "patient_profile", None)
     if not profile:
-        return 403, {"success": False, "error": "Patient requis"}
+        raise HttpError(403, "Patient requis")
     s = SuiviPostOperatoire.objects.create(
         patient=profile,
         hospitalisation_id=payload.hospitalisation_id,
@@ -358,7 +408,7 @@ def hospitalisation_recente_post_op(request):
         return st, body
     profile = getattr(user, "patient_profile", None)
     if not profile:
-        return 403, {"success": False, "error": "Patient requis"}
+        raise HttpError(403, "Patient requis")
     h = (
         Hospitalisation.objects.filter(
             patient=profile,

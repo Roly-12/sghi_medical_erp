@@ -2,99 +2,154 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --color-sghi-ink: var(--sghi-ink);
+  --color-sghi-muted: var(--sghi-ink-muted);
+  --color-sghi-teal: var(--sghi-teal);
+  --color-sghi-teal-light: var(--sghi-teal-light);
+  --color-sghi-teal-soft: var(--sghi-teal-soft);
+  --color-sghi-sage: var(--sghi-sage);
+  --color-sghi-cream: var(--sghi-cream);
+  --color-sghi-sand: var(--sghi-sand);
+  --color-sghi-border: var(--sghi-border);
+  --color-sghi-copper: var(--sghi-copper);
+  --color-sghi-white: var(--sghi-white);
+}
+
 /* ── SGHI CHU — design tokens ── */
 :root {
-  --sghi-ink: #0f1f1c;
-  --sghi-ink-muted: #4a5f5a;
+  color-scheme: light;
+  --sghi-ink: #0f172a;
+  --sghi-ink-muted: #64748b;
   --sghi-teal: #0d5c52;
   --sghi-teal-light: #14a892;
-  --sghi-teal-soft: #e6f5f2;
-  --sghi-sage: #7a9e8e;
-  --sghi-cream: #faf8f4;
-  --sghi-sand: #f0ebe3;
-  --sghi-border: #e2dcd2;
+  --sghi-teal-soft: #e6f7f4;
+  --sghi-sage: #64748b;
+  --sghi-cream: #ffffff;
+  --sghi-sand: #f1f5f9;
+  --sghi-border: #e2e8f0;
   --sghi-copper: #c4784a;
-  --sghi-copper-soft: #fdf3eb;
+  --sghi-copper-soft: #fef3e8;
+  --sghi-gold: #d4a853;
   --sghi-white: #ffffff;
+  --sghi-body-bg: #ffffff;
+  --sghi-app-bg: #f8fafc;
+  --sghi-overlay: rgba(15, 23, 42, 0.4);
+  --sghi-card-bg: #ffffff;
+  --sghi-card-bg-strong: #ffffff;
+  --sghi-input-bg: #ffffff;
   --sghi-radius: 1rem;
   --sghi-radius-lg: 1.25rem;
-  --sghi-shadow: 0 1px 3px rgba(15, 31, 28, 0.06), 0 8px 24px rgba(15, 31, 28, 0.04);
-  --sghi-shadow-lg: 0 4px 6px rgba(15, 31, 28, 0.04), 0 20px 48px rgba(15, 31, 28, 0.08);
+  --sghi-shadow: 0 2px 8px rgba(15, 31, 28, 0.06), 0 12px 32px rgba(15, 31, 28, 0.05);
+  --sghi-shadow-lg: 0 8px 24px rgba(15, 31, 28, 0.08), 0 24px 48px rgba(15, 31, 28, 0.06);
   --font-display: 'Instrument Sans', system-ui, sans-serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
 }
 
-/* ── MODE SOMBRE ── */
+/* ── MODE SOMBRE (gris ardoise neutre, sans dominante verte) ── */
 .dark {
-  --sghi-ink: #e8edec;
-  --sghi-ink-muted: #a8b5b0;
-  --sghi-cream: #0f1a17;
-  --sghi-sand: #1a2a25;
-  --sghi-border: #2a3f38;
-  --sghi-white: #1a2a25;
-  --sghi-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.2);
-  --sghi-shadow-lg: 0 4px 6px rgba(0, 0, 0, 0.3), 0 20px 48px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+  --sghi-ink: #f1f5f9;
+  --sghi-ink-muted: #94a3b8;
+  --sghi-teal-soft: #334155;
+  --sghi-teal-light: #2dd4bf;
+  --sghi-sage: #94a3b8;
+  --sghi-cream: #0f172a;
+  --sghi-sand: #1e293b;
+  --sghi-border: #334155;
+  --sghi-white: #1e293b;
+  --sghi-body-bg: #0f172a;
+  --sghi-app-bg: #0f172a;
+  --sghi-card-bg: #1e293b;
+  --sghi-card-bg-strong: #334155;
+  --sghi-input-bg: #334155;
+  --sghi-overlay: rgba(0, 0, 0, 0.65);
+  --sghi-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --sghi-shadow-lg: 0 4px 6px rgba(0, 0, 0, 0.35), 0 20px 48px rgba(0, 0, 0, 0.35);
 }
 
-.dark .sghi-card {
-  background: #1a2a25;
-  border-color: #2a3f38;
+.sghi-app-shell {
+  min-height: 100vh;
+  background: var(--sghi-body-bg);
+  color: var(--sghi-ink);
 }
 
-.dark .sghi-card-hover:hover {
-  border-color: #0d5c52;
+/* Texte uniforme : noir en clair, blanc en sombre */
+.sghi-app-shell main,
+.sghi-app-shell .sghi-page,
+.sghi-app-shell h1,
+.sghi-app-shell h2,
+.sghi-app-shell h3,
+.sghi-app-shell h4,
+.sghi-app-shell label,
+.sghi-app-shell td,
+.sghi-app-shell th,
+.sghi-app-shell li,
+.sghi-app-shell p,
+.sghi-app-shell span:not([class*="text-green"]):not([class*="text-red"]):not([class*="text-yellow"]):not([class*="text-blue"]):not([class*="text-indigo"]):not([class*="text-orange"]):not([class*="text-purple"]):not([class*="text-emerald"]):not([class*="text-cyan"]):not(.text-white) {
+  color: var(--sghi-ink);
 }
 
-.dark .glass-card {
-  background: rgba(26, 42, 37, 0.95);
-  border-color: rgba(42, 63, 56, 0.5);
+.sghi-app-shell .text-sghi-muted,
+.sghi-app-shell .text-sghi-ink,
+.sghi-app-shell .text-gray-300,
+.sghi-app-shell .text-gray-400,
+.sghi-app-shell .text-gray-500,
+.sghi-app-shell .text-gray-600,
+.sghi-app-shell .text-gray-700,
+.sghi-app-shell .text-gray-800,
+.sghi-app-shell .text-slate-500,
+.sghi-app-shell .text-slate-600,
+.sghi-app-shell .text-slate-700,
+.sghi-app-shell .text-slate-900,
+.sghi-app-shell .sghi-page-subtitle,
+.sghi-app-shell .text-sghi-sage,
+.sghi-app-shell .dark\:text-gray-200,
+.sghi-app-shell .dark\:text-gray-300,
+.sghi-app-shell .dark\:text-gray-400,
+.sghi-app-shell .dark\:text-white {
+  color: var(--sghi-ink) !important;
 }
 
-.dark .material-symbols-outlined {
-  color: #e8edec;
+/* Mode sombre : forcer le blanc sur les textes gris/slate oubliés dans les vues */
+.dark .sghi-app-shell [class*="text-gray-"],
+.dark .sghi-app-shell [class*="text-slate-"] {
+  color: var(--sghi-ink) !important;
 }
 
-.dark .sghi-btn-ghost {
-  color: #14a892;
-  border-color: #2a3f38;
+.dark .sghi-app-shell .sghi-title-responsive,
+.dark .sghi-app-shell .sghi-page-title,
+.dark .sghi-app-shell .sghi-page-subtitle {
+  color: var(--sghi-ink) !important;
 }
 
-.dark .sghi-btn-ghost:hover {
-  background: #1a2a25;
-  border-color: #0d5c52;
+.sghi-header-bar {
+  background: color-mix(in srgb, var(--sghi-card-bg) 95%, transparent);
+  border-bottom: 1px solid var(--sghi-border);
+  backdrop-filter: blur(12px);
 }
 
-.dark .sghi-input {
-  background: #1a2a25;
-  border-color: #2a3f38;
-  color: #e8edec;
+/* Modal overlay that follows theme variables */
+.modal-overlay {
+  background: var(--sghi-overlay);
 }
 
-.dark .sghi-input:focus {
-  border-color: #14a892;
-  box-shadow: 0 0 0 3px rgba(20, 168, 146, 0.2);
-}
-
-.dark .sghi-page-title {
-  color: #e8edec;
-}
-
-.dark .sghi-page-subtitle {
-  color: #a8b5b0;
-}
-
-.dark .bg-slate-50 {
-  background-color: #1a2a25;
+.dark .bg-slate-50,
+.dark .bg-slate-100 {
+  background-color: var(--sghi-card-bg) !important;
 }
 
 .dark .border-slate-200 {
-  border-color: #2a3f38;
+  border-color: var(--sghi-border) !important;
 }
 
 .dark .text-slate-500,
-.dark .text-slate-600,
+.dark .text-slate-600 {
+  color: var(--sghi-ink-muted) !important;
+}
+
 .dark .text-slate-900 {
-  color: #e8edec;
+  color: var(--sghi-ink) !important;
 }
 
 .dark .bg-red-50 {
@@ -105,6 +160,10 @@
   background-color: #2a221a;
 }
 
+.dark .bg-green-50 {
+  background-color: #1e293b;
+}
+
 .dark .text-red-700 {
   color: #ff6b6b;
 }
@@ -113,28 +172,40 @@
   color: #ffa94d;
 }
 
+.dark .text-green-800 {
+  color: #6ee7b7;
+}
+
+.dark .border-red-100 {
+  border-color: #4a2a2a;
+}
+
+.dark .border-green-100 {
+  border-color: #334155;
+}
+
 .dark .bg-white {
-  background-color: #1a2a25;
+  background-color: var(--sghi-card-bg) !important;
 }
 
 .dark .text-indigo-600 {
-  color: #7a9e8e;
+  color: var(--sghi-sage);
 }
 
 .dark .border-indigo-600 {
-  border-color: #7a9e8e;
+  border-color: var(--sghi-sage);
 }
 
 .dark .bg-indigo-600 {
-  background-color: #0d5c52;
+  background-color: var(--sghi-teal);
 }
 
 .dark .bg-indigo-100 {
-  background-color: #1a2a25;
+  background-color: var(--sghi-card-bg);
 }
 
 .dark .text-indigo-700 {
-  color: #14a892;
+  color: var(--sghi-teal-light);
 }
 
 * {
@@ -148,9 +219,65 @@ html {
 body {
   font-family: var(--font-body);
   color: var(--sghi-ink);
-  background: var(--sghi-cream);
+  background: var(--sghi-body-bg);
   -webkit-font-smoothing: antialiased;
   margin: 0;
+}
+
+html,
+body,
+#app {
+  background: var(--sghi-app-bg);
+  color: var(--sghi-ink);
+}
+
+.bg-white,
+.bg-slate-50,
+.bg-slate-100 {
+  background-color: var(--sghi-card-bg-strong) !important;
+}
+
+.dark .bg-white,
+.dark .bg-slate-50,
+.dark .bg-slate-100 {
+  background-color: var(--sghi-card-bg) !important;
+}
+
+.text-sghi-muted,
+.text-gray-300,
+.text-gray-400,
+.text-gray-500,
+.text-gray-600,
+.text-gray-700,
+.text-gray-800 {
+  color: var(--sghi-ink) !important;
+}
+
+.dark .text-sghi-muted,
+.dark .text-gray-400,
+.dark .text-gray-500,
+.dark .text-slate-400,
+.dark .text-slate-500,
+.dark .text-slate-600 {
+  color: var(--sghi-ink-muted) !important;
+}
+
+.dark .text-gray-300,
+.dark .text-gray-600,
+.dark .text-gray-700,
+.dark .text-gray-800,
+.dark .text-slate-200,
+.dark .text-slate-300 {
+  color: var(--sghi-ink) !important;
+}
+
+.dark .text-sghi-ink {
+  color: var(--sghi-ink) !important;
+}
+
+.text-gray-300,
+.dark .text-gray-300 {
+  color: var(--sghi-ink-muted) !important;
 }
 
 body.layout-app {
@@ -170,10 +297,23 @@ h1, h2, h3, h4 {
 
 /* ── Composants réutilisables ── */
 .sghi-card {
-  background: var(--sghi-white);
+  background: var(--sghi-card-bg);
   border: 1px solid var(--sghi-border);
   border-radius: var(--sghi-radius-lg);
   box-shadow: var(--sghi-shadow);
+  color: var(--sghi-ink);
+}
+
+.sghi-card th,
+.sghi-card td,
+.sghi-card label,
+.sghi-card p,
+.sghi-card span,
+.sghi-card h1,
+.sghi-card h2,
+.sghi-card h3,
+.sghi-card h4 {
+  color: inherit;
 }
 
 .sghi-card-hover {
@@ -195,12 +335,12 @@ h1, h2, h3, h4 {
   border-radius: 9999px;
   font-weight: 600;
   font-size: 0.875rem;
-  background: linear-gradient(135deg, var(--sghi-teal) 0%, #0a4a42 100%);
+  background: linear-gradient(135deg, var(--sghi-teal) 0%, #0a4a42 55%, #083d36 100%);
   color: white;
   border: none;
   cursor: pointer;
   transition: opacity 0.15s, transform 0.15s, box-shadow 0.15s;
-  box-shadow: 0 2px 8px rgba(13, 92, 82, 0.25);
+  box-shadow: 0 4px 14px rgba(13, 92, 82, 0.28);
 }
 
 .sghi-btn-primary:hover:not(:disabled) {
@@ -239,14 +379,137 @@ h1, h2, h3, h4 {
   border-radius: var(--sghi-radius);
   padding: 0.625rem 1rem;
   font-size: 0.9375rem;
-  background: var(--sghi-white);
+  background: var(--sghi-input-bg);
+  color: var(--sghi-ink);
   transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.sghi-input::placeholder {
+  color: var(--sghi-ink);
+  opacity: 0.45;
 }
 
 .sghi-input:focus {
   outline: none;
   border-color: var(--sghi-teal-light);
   box-shadow: 0 0 0 3px rgba(20, 168, 146, 0.15);
+}
+
+.sghi-password-field {
+  position: relative;
+  width: 100%;
+}
+
+.sghi-password-field .sghi-input {
+  padding-right: 2.75rem;
+}
+
+.sghi-password-toggle {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: none;
+  background: transparent;
+  color: var(--sghi-ink-muted);
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.sghi-password-toggle:hover {
+  color: var(--sghi-teal);
+  background: var(--sghi-teal-soft);
+}
+
+.dark .sghi-password-toggle {
+  color: #94a3b8;
+}
+
+.dark .sghi-password-toggle:hover {
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.15);
+}
+
+/* Listes déroulantes & champs sans classe dark: explicite */
+.dark .sghi-app-shell select,
+.dark .sghi-app-shell textarea,
+.dark .sghi-app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="range"]):not([type="color"]),
+.dark select,
+.dark textarea,
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="range"]):not([type="color"]) {
+  background-color: var(--sghi-input-bg) !important;
+  color: var(--sghi-ink) !important;
+  border-color: var(--sghi-border);
+}
+
+.dark .sghi-app-shell select option,
+.dark .sghi-app-shell select optgroup,
+.dark select option,
+.dark select optgroup {
+  background-color: var(--sghi-card-bg);
+  color: var(--sghi-ink);
+}
+
+.dark select option:checked,
+.dark select option:hover,
+.dark select option:focus,
+.dark select option:active {
+  background-color: var(--sghi-teal) !important;
+  color: #ffffff !important;
+}
+
+.dark select:focus,
+.dark textarea:focus,
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus {
+  border-color: var(--sghi-teal-light);
+  outline: none;
+}
+
+/* Surfaces utilitaires trop claires en mode sombre (nav active, hover…) */
+.dark [class*="bg-sghi-teal-soft"] {
+  background-color: color-mix(in srgb, var(--sghi-teal-light) 16%, var(--sghi-card-bg)) !important;
+}
+
+.dark [class*="bg-sghi-sand"] {
+  background-color: var(--sghi-card-bg-strong) !important;
+}
+
+/* Navigation — ne pas forcer le texte blanc dans les liens */
+.sghi-app-shell aside nav a,
+.sghi-app-shell aside nav a span,
+.sghi-app-shell header nav a,
+.sghi-app-shell .sghi-mobile-nav a,
+.sghi-app-shell .sghi-mobile-nav a span {
+  color: inherit;
+}
+
+.dark .sghi-app-shell aside nav a:hover,
+.dark .sghi-app-shell header nav a:hover {
+  background-color: var(--sghi-card-bg-strong) !important;
+  color: var(--sghi-teal-light) !important;
+}
+
+.dark .sghi-app-shell aside nav a.router-link-active,
+.dark .sghi-app-shell header nav a.router-link-active {
+  background-color: color-mix(in srgb, var(--sghi-teal-light) 18%, var(--sghi-card-bg)) !important;
+  color: var(--sghi-teal-light) !important;
+  font-weight: 600;
+}
+
+/* Liens sidebar / barre de navigation */
+.sghi-nav-link-active {
+  background: var(--sghi-teal-soft);
+  color: var(--sghi-teal);
+  font-weight: 600;
+}
+
+.dark .sghi-nav-link-active {
+  background: color-mix(in srgb, var(--sghi-teal-light) 18%, var(--sghi-card-bg)) !important;
+  color: var(--sghi-teal-light) !important;
 }
 
 .sghi-page-title {
@@ -258,7 +521,7 @@ h1, h2, h3, h4 {
 
 .sghi-page-subtitle {
   font-size: 0.9375rem;
-  color: var(--sghi-ink-muted);
+  color: var(--sghi-ink);
   margin-top: 0.375rem;
 }
 
@@ -276,6 +539,10 @@ h1, h2, h3, h4 {
 .sghi-pattern {
   background-image: radial-gradient(circle at 1px 1px, rgba(13, 92, 82, 0.06) 1px, transparent 0);
   background-size: 24px 24px;
+}
+
+.dark .sghi-pattern {
+  background-image: radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.12) 1px, transparent 0);
 }
 
 .material-symbols-outlined {
@@ -296,4 +563,464 @@ h1, h2, h3, h4 {
 .hero-fade-leave-to {
   opacity: 0;
   transform: translateY(12px);
+}
+
+/* ── RESPONSIVITÉ GLOBALE ── */
+
+/* Wrapper obligatoire autour de tout tableau — scroll horizontal sur mobile
+   sans briser la mise en page parent. Ajouter .sghi-table-wrapper autour
+   de chaque <table> pour éviter les débordements horizontaux. */
+.sghi-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--sghi-radius);
+}
+
+/* Colonnes à masquer en priorité sur petit écran (colonnes secondaires) */
+@media (max-width: 639px) {
+  .hide-xs { display: none !important; }
+}
+@media (max-width: 767px) {
+  .hide-sm { display: none !important; }
+}
+@media (min-width: 640px) {
+  .show-xs-only { display: none !important; }
+}
+
+/* Padding de page adaptatif — les vues utilisent .sghi-page pour un
+   espacement cohérent sur tous les appareils */
+.sghi-page {
+  padding: 1rem;
+}
+@media (min-width: 640px) {
+  .sghi-page { padding: 1.5rem; }
+}
+@media (min-width: 1024px) {
+  .sghi-page { padding: 2rem; }
+}
+
+/* Grilles adaptatives courantes */
+.sghi-grid-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 768px) {
+  .sghi-grid-stats { grid-template-columns: repeat(4, 1fr); }
+}
+
+.sghi-grid-cards {
+  display: grid;
+  grid-template-columns: repeat(1, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .sghi-grid-cards { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+  .sghi-grid-cards { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* Inputs et boutons — taille minimum tactile (44px) sur mobile */
+@media (max-width: 639px) {
+  .sghi-input,
+  .sghi-btn-primary,
+  .sghi-btn-ghost {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  /* Formulaires en colonne sur mobile */
+  form.sghi-form-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+}
+
+/* Sidebar — masquée sur mobile, panel glissant traité par le layout */
+@media (max-width: 1023px) {
+  .sghi-sidebar {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+  .sghi-sidebar.open {
+    transform: translateX(0);
+  }
+}
+
+/* Cellules de tableau — taille minimale lisible sur mobile */
+@media (max-width: 639px) {
+  td, th {
+    font-size: 0.8125rem;
+    padding: 0.5rem 0.625rem;
+    white-space: nowrap;
+  }
+}
+
+/* Boutons d'action dans un tableau — icône seule sur très petit écran */
+@media (max-width: 479px) {
+  .btn-label { display: none; }
+}
+
+/* Contenu principal — évite la sidebar sur grand écran */
+@media (min-width: 1024px) {
+  .sghi-main-content {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+/* Cards stats — texte adaptatif */
+.sghi-stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+@media (min-width: 768px) {
+  .sghi-stat-value { font-size: 2rem; }
+}
+
+/* Fix: images et médias ne débordent jamais */
+img, video, iframe {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Pagination — stack vertical sur mobile */
+@media (max-width: 479px) {
+  .sghi-pagination {
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: flex-start;
+  }
+}
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVITÉ GLOBALE — SGHI ERP
+   Couvre : tableaux, formulaires, grilles, navigation
+   ═══════════════════════════════════════════════════════ */
+
+/* ── Wrapper obligatoire pour tous les tableaux ── */
+.sghi-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--sghi-radius);
+  border: 1px solid var(--sghi-border);
+}
+.sghi-table-wrap table {
+  min-width: 600px;
+  width: 100%;
+}
+.dark .sghi-table-wrap {
+  border-color: var(--sghi-border);
+}
+
+/* ── Cards de statistiques (chiffres clés) ── */
+.sghi-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 640px) {
+  .sghi-stats-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 1024px) {
+  .sghi-stats-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ── Formulaires en grille — une colonne sur mobile ── */
+.sghi-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .sghi-form-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+  .sghi-form-grid { grid-template-columns: repeat(3, 1fr); }
+}
+.sghi-form-grid .col-span-full { grid-column: 1 / -1; }
+
+/* ── Header de page (titre + action) ── */
+.sghi-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+/* ── Actions de tableau — compactes sur mobile ── */
+@media (max-width: 639px) {
+  .sghi-table-actions { display: flex; flex-direction: column; gap: 0.5rem; }
+  .sghi-table-action-label { display: none; }
+}
+
+/* ── Pagination responsive ── */
+.sghi-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--sghi-border);
+  background: var(--sghi-cream);
+  font-size: 0.8125rem;
+  color: var(--sghi-ink-muted);
+}
+.dark .sghi-pagination-bar {
+  border-color: var(--sghi-border);
+  background: var(--sghi-card-bg);
+}
+.sghi-pagination-btn {
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--sghi-border);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background 0.15s;
+  cursor: pointer;
+}
+.sghi-pagination-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.sghi-pagination-btn:not(:disabled):hover { background: var(--sghi-sand); }
+.dark .sghi-pagination-btn { border-color: var(--sghi-border); color: var(--sghi-ink); }
+.dark .sghi-pagination-btn:not(:disabled):hover { background: var(--sghi-card-bg-strong); }
+
+/* ── Hub de module — cards de navigation ── */
+.sghi-hub-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+@media (min-width: 480px) {
+  .sghi-hub-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+  .sghi-hub-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 1280px) {
+  .sghi-hub-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ── Texte tronqué en tableau (mobile) ── */
+@media (max-width: 767px) {
+  .sghi-cell-truncate {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ── Espace patient : colonne type application mobile ── */
+@media (max-width: 767px) {
+  .sghi-patient-content .sghi-card,
+  .sghi-patient-content .bg-white.rounded-2xl {
+    border-radius: 1rem;
+  }
+  .sghi-patient-content .sghi-page-title {
+    font-size: 1.35rem;
+  }
+}
+.sghi-mobile-nav {
+  display: none;
+}
+@media (max-width: 767px) {
+  .sghi-mobile-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--sghi-white);
+    border-top: 1px solid var(--sghi-border);
+    z-index: 50;
+    padding: 0.5rem 0 calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  .dark .sghi-mobile-nav {
+    background: var(--sghi-card-bg);
+    border-color: var(--sghi-border);
+  }
+  .sghi-mobile-nav a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.625rem;
+    color: var(--sghi-ink-muted);
+    text-decoration: none;
+    padding: 0.25rem;
+  }
+  .sghi-mobile-nav a.router-link-active { color: var(--sghi-teal); }
+  .dark .sghi-mobile-nav a.router-link-active {
+    color: var(--sghi-teal-light) !important;
+  }
+  /* Compense le nav bas sur les vues patient */
+  .sghi-patient-content { padding-bottom: 5rem; }
+}
+
+/* ── Texte responsive ── */
+.sghi-title-responsive {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+@media (min-width: 768px) {
+  .sghi-title-responsive { font-size: 1.5rem; }
+}
+@media (min-width: 1024px) {
+  .sghi-title-responsive { font-size: 1.75rem; }
+}
+
+/* ── Tableaux responsifs ── */
+/* Enveloppe le <table> : défilement horizontal sur mobile */
+.sghi-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--sghi-radius);
+}
+
+/* Sur mobile, certaines colonnes secondaires peuvent se masquer */
+@media (max-width: 640px) {
+  .sghi-col-hide-sm { display: none; }
+}
+@media (max-width: 768px) {
+  .sghi-col-hide-md { display: none; }
+  /* Padding réduit en cellule */
+  .sghi-table-wrap th,
+  .sghi-table-wrap td { padding: 0.5rem 0.75rem; font-size: 0.8125rem; }
+}
+
+/* ── Grilles responsives génériques ── */
+.sghi-grid-2 { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.sghi-grid-3 { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.sghi-grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+
+@media (min-width: 640px) {
+  .sghi-grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .sghi-grid-3 { grid-template-columns: repeat(2, 1fr); }
+  .sghi-grid-4 { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+  .sghi-grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .sghi-grid-4 { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ── En-tête de page responsif ── */
+.sghi-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+@media (min-width: 640px) {
+  .sghi-page-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+/* ── Pagination ── */
+.sghi-pagination {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--sghi-border);
+  background: var(--sghi-cream);
+  font-size: 0.8125rem;
+  color: var(--sghi-ink-muted);
+}
+@media (min-width: 640px) {
+  .sghi-pagination { flex-direction: row; justify-content: space-between; }
+}
+.sghi-pagination-btn {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--sghi-border);
+  border-radius: 0.5rem;
+  background: var(--sghi-white);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.sghi-pagination-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.sghi-pagination-btn:not(:disabled):hover { background: var(--sghi-sand); }
+
+/* ── Formulaires responsifs ── */
+.sghi-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+@media (min-width: 768px) {
+  .sghi-form-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── Cards stats responsives ── */
+.sghi-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 768px) {
+  .sghi-stats-grid { grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+}
+
+/* ── Correction globale de padding sur petits écrans ──
+   Couvre les vues qui utilisent encore p-6/p-8 fixes sans breakpoint sm: */
+@media (max-width: 640px) {
+  /* Padding général des containers de page */
+  .space-y-6 > .p-6,
+  .space-y-6 > .p-8 {
+    padding: 1rem;
+  }
+  /* Modales fixes */
+  .fixed .p-6,
+  .fixed .p-8 {
+    padding: 1.25rem;
+  }
+}
+
+/* ── Titres de page globaux ──
+   Toute balise h1/h2 portant text-2xl ou text-3xl
+   devient plus compact sur mobile */
+@media (max-width: 640px) {
+  h1.text-3xl, h2.text-3xl { font-size: 1.375rem; }
+  h1.text-2xl, h2.text-2xl { font-size: 1.25rem; }
+}
+@media (min-width: 641px) and (max-width: 1023px) {
+  h1.text-3xl, h2.text-3xl { font-size: 1.625rem; }
+}
+
+/* ── En-têtes flex non responsifs ──
+   flex justify-between sans breakpoint → colonne sur mobile */
+@media (max-width: 480px) {
+  .space-y-6 > div.flex.justify-between,
+  .space-y-6 > div.flex.items-center.justify-between {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+}
+
+/* ── Boutons dans en-têtes ── */
+@media (max-width: 480px) {
+  .space-y-6 > div > button,
+  .space-y-6 > div > a {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+/* ── Navigation mobile (sidebar/nav collapse) ── */
+@media (max-width: 768px) {
+  /* Assure que les éléments de nav cachés via JS restent compacts */
+  .sghi-mobile-nav { overflow-x: hidden; }
 }

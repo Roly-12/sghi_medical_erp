@@ -1,5 +1,6 @@
 # backend/sghi/billing/api.py
 from ninja import Router, Schema
+from ninja.errors import HttpError
 from datetime import datetime, date
 from typing import List, Optional
 from decimal import Decimal
@@ -87,6 +88,8 @@ class PaiementSchema(Schema):
     montant: float
     mode_paiement: str
     reference: str = ""
+    code_confirmation: Optional[str] = None
+    payment_details: Optional[dict] = None
 
 
 class PaiementOut(Schema):
@@ -96,6 +99,21 @@ class PaiementOut(Schema):
     reference: str
     date_paiement: datetime
     est_valide: bool
+
+
+class PatientAssuranceIn(Schema):
+    patient_id: int
+    assurance_id: int
+    numero_affiliation: str
+    date_debut: date
+
+
+class PaiementFactureIn(Schema):
+    montant: float
+    mode_paiement: str
+    reference: str = ""
+    code_confirmation: Optional[str] = None
+    payment_details: Optional[dict] = None
 
 
 @router.get("/patient-assurances")
@@ -124,19 +142,19 @@ def get_patient_assurances(request, patient_id: Optional[int] = None):
 
 
 @router.post("/patient-assurances")
-def create_patient_assurance(request, payload: dict):
+def create_patient_assurance(request, payload: PatientAssuranceIn):
     from sghi.api_guards import guard_billing
 
     _, st, body = guard_billing(request)
     if st:
         return st, body
-    patient = get_object_or_404(Patient, id=payload["patient_id"])
-    assurance = get_object_or_404(Assurance, id=payload["assurance_id"])
+    patient = get_object_or_404(Patient, id=payload.patient_id)
+    assurance = get_object_or_404(Assurance, id=payload.assurance_id)
     pa = PatientAssurance.objects.create(
         patient=patient,
         assurance=assurance,
-        numero_affiliation=payload["numero_affiliation"],
-        date_debut=payload["date_debut"],
+        numero_affiliation=payload.numero_affiliation,
+        date_debut=payload.date_debut,
         est_active=True,
     )
     return {"id": pa.id, "success": True}
@@ -190,7 +208,7 @@ def export_factures(
     if role == "PATIENT":
         profile = getattr(user, "patient_profile", None)
         if not profile:
-            return 403, {"success": False, "error": "Accès refusé"}
+            raise HttpError(403, "Accès refusé")
         factures = factures.filter(patient_id=profile.id)
     elif patient_id:
         factures = factures.filter(patient_id=patient_id)
@@ -238,9 +256,10 @@ def export_factures(
     return response
 
 
-@router.get("/factures", response=List[FactureOut])
-def get_factures(request, patient_id: Optional[int] = None):
+@router.get("/factures")
+def get_factures(request, patient_id: Optional[int] = None, statut: Optional[str] = None, page: int = 1, page_size: int = 25):
     from sghi.api_auth import get_user_role, require_auth
+    from sghi.pagination import paginate_queryset
 
     user, st, body = require_auth(request)
     if st:
@@ -249,14 +268,16 @@ def get_factures(request, patient_id: Optional[int] = None):
 
     factures = Facture.objects.select_related("patient").prefetch_related(
         "commande_pharmacie"
-    )
+    ).order_by("-date_creation")
     if role == "PATIENT":
         profile = getattr(user, "patient_profile", None) if user else None
         if not profile:
-            return []
+            return {"items": [], "page": 1, "page_size": page_size, "total": 0, "pages": 0}
         factures = factures.filter(patient_id=profile.id)
     elif patient_id:
         factures = factures.filter(patient_id=patient_id)
+    if statut:
+        factures = factures.filter(statut=statut)
 
     def _serialize_facture(f):
         cmd = getattr(f, "commande_pharmacie", None)
@@ -279,7 +300,50 @@ def get_factures(request, patient_id: Optional[int] = None):
             "commande_pharmacie_id": cmd.id if cmd else None,
         }
 
-    return [_serialize_facture(f) for f in factures]
+    p = paginate_queryset(factures, page, page_size)
+    p["items"] = [_serialize_facture(f) for f in p["items"]]
+    return p
+
+
+@router.get("/factures/stats")
+def get_factures_stats(request, patient_id: Optional[int] = None):
+    """Statistiques globales de facturation (total, en attente, payées, CA),
+    calculées côté base de données — évite de charger toutes les factures
+    côté client juste pour ces chiffres (utilisé par Billing.vue).
+    IMPORTANT : doit être déclaré avant /factures/{facture_id} ci-dessous,
+    sinon Ninja interprète 'stats' comme une valeur de facture_id."""
+    from sghi.api_auth import get_user_role, require_auth
+    from django.db.models import Sum
+
+    user, st, body = require_auth(request)
+    if st:
+        return st, body
+    role = get_user_role(user) if user else None
+
+    qs = Facture.objects.all()
+    if role == "PATIENT":
+        profile = getattr(user, "patient_profile", None) if user else None
+        if not profile:
+            return {"total_factures": 0, "en_attente": 0, "payees": 0, "ca": 0}
+        qs = qs.filter(patient_id=profile.id)
+    elif patient_id:
+        qs = qs.filter(patient_id=patient_id)
+
+    total = qs.count()
+    en_attente = qs.filter(statut__in=["EN_ATTENTE", "PARTIELLEMENT_PAYEE"]).count()
+    payees_qs = qs.filter(statut="PAYEE")
+    payees = payees_qs.count()
+    ca = payees_qs.aggregate(v=Sum("montant_apres_reduction"))["v"] or 0
+    from django.utils import timezone
+    today = timezone.localdate()
+    payees_aujourdhui = payees_qs.filter(date_creation__date=today).count()
+    return {
+        "total_factures": total,
+        "en_attente": en_attente,
+        "payees": payees,
+        "payees_aujourdhui": payees_aujourdhui,
+        "ca": float(ca),
+    }
 
 
 @router.get("/factures/{facture_id}")
@@ -303,7 +367,7 @@ def get_facture(request, facture_id: int):
         if role == "PATIENT":
             profile = getattr(user, "patient_profile", None)
             if not profile or f.patient_id != profile.id:
-                return 403, {"success": False, "error": "Accès refusé"}
+                raise HttpError(403, "Accès refusé")
     cmd = getattr(f, "commande_pharmacie", None)
     soldee = f.est_soldee()
     return {
@@ -426,7 +490,7 @@ def add_ligne_facture(request, payload: LigneFactureSchema):
 
         ok, msg = verifier_eligibilite_examen(facture.patient_id)
         if not ok:
-            return 403, {"success": False, "error": msg}
+            raise HttpError(403, msg)
     ligne = LigneFacture.objects.create(
         facture=facture,
         type_ligne=payload.type_ligne,
@@ -441,6 +505,33 @@ def add_ligne_facture(request, payload: LigneFactureSchema):
 
 
 # ========== ENDPOINTS PAIEMENTS ==========
+@router.get("/paiements/recents")
+def get_paiements_recents(request, limit: int = 10):
+    """Derniers paiements toutes factures confondues, pour le tableau de bord
+    comptable (ComptableHub.vue). Distinct de /factures/{id}/paiements qui
+    nécessite un ID de facture précis."""
+    from sghi.api_auth import require_roles
+
+    _, st, body = require_roles(request, "ADMIN", "SUPER_ADMIN", "COMPTABLE")
+    if st:
+        return st, body
+    limit = min(max(1, limit), 50)
+    paiements = Paiement.objects.select_related("facture__patient").order_by("-date_paiement")[:limit]
+    return [
+        {
+            "id": p.id,
+            "facture_id": p.facture_id,
+            "numero_facture": p.facture.numero_facture,
+            "patient": f"{p.facture.patient.nom} {p.facture.patient.prenom}",
+            "montant": float(p.montant),
+            "mode_paiement": p.mode_paiement,
+            "date_paiement": p.date_paiement,
+            "est_valide": p.est_valide,
+        }
+        for p in paiements
+    ]
+
+
 @router.get("/factures/{facture_id}/paiements", response=List[PaiementOut])
 def get_paiements(request, facture_id: int):
     from sghi.api_auth import require_auth, get_user_role, get_patient_profile
@@ -453,7 +544,7 @@ def get_paiements(request, facture_id: int):
     if role == "PATIENT":
         profile = get_patient_profile(user)
         if not profile or facture.patient_id != profile.id:
-            return 403, {"success": False, "error": "Accès refusé"}
+            raise HttpError(403, "Accès refusé")
     return list(facture.paiements.values())
 
 
@@ -502,10 +593,7 @@ def download_facture_pdf(request, facture_id: int, numero: Optional[str] = None)
     user = get_request_user(request)
     allowed = False
     if not f.est_soldee():
-        return 403, {
-            "success": False,
-            "error": "Paiement requis avant téléchargement du reçu",
-        }
+        raise HttpError(403, "Paiement requis avant téléchargement du reçu")
     if user:
         role = get_user_role(user)
         if role == "PATIENT":
@@ -516,7 +604,7 @@ def download_facture_pdf(request, facture_id: int, numero: Optional[str] = None)
     elif numero and f.numero_facture == numero.strip():
         allowed = True
     if not allowed:
-        return 403, {"success": False, "error": "Accès refusé"}
+        raise HttpError(403, "Accès refusé")
     try:
         from billing.views import get_facture_pdf
 
@@ -529,13 +617,15 @@ def download_facture_pdf(request, facture_id: int, numero: Optional[str] = None)
 
 
 @router.post("/factures/{facture_id}/paiement")
-def add_paiement_by_facture(request, facture_id: int, payload: dict):
+def add_paiement_by_facture(request, facture_id: int, payload: PaiementFactureIn):
     """Alias compatible frontend/mobile."""
     schema = PaiementSchema(
         facture_id=facture_id,
-        montant=payload.get("montant"),
-        mode_paiement=payload.get("mode_paiement"),
-        reference=payload.get("reference", ""),
+        montant=payload.montant,
+        mode_paiement=payload.mode_paiement,
+        reference=payload.reference,
+        code_confirmation=payload.code_confirmation,
+        payment_details=payload.payment_details,
     )
     return add_paiement(request, schema)
 
@@ -585,56 +675,40 @@ def add_paiement_mtn_test(request, payload: PaiementSchema):
 @transaction.atomic
 def add_paiement(request, payload: PaiementSchema):
     from sghi.api_auth import require_auth, get_user_role, get_patient_profile
-    from billing.services import verifier_eligibilite_paiement
+    from billing.payment_simulation import simulate_payment, normalize_mode
 
     user, st, body = require_auth(request)
     if st:
         return st, body
     role = get_user_role(user)
-    mode = payload.mode_paiement
-
-    if role == 'PATIENT':
-        if mode not in ('MTN', 'AIRTEL'):
-            return 403, {
-                'success': False,
-                'error': 'Paiement mobile : choisissez MTN ou Airtel Money',
-            }
-    elif role == 'COMPTABLE':
-        if mode != 'ESPECES':
-            return 403, {
-                'success': False,
-                'error': 'Le comptable enregistre uniquement les paiements en espèces',
-            }
-    elif role not in ('ADMIN', 'SUPER_ADMIN'):
-        return 403, {'success': False, 'error': 'Enregistrement de paiement non autorisé pour ce rôle'}
 
     facture = get_object_or_404(Facture, id=payload.facture_id)
-
+    patient_id = None
     if role == 'PATIENT':
         profile = get_patient_profile(user)
         if not profile or facture.patient_id != profile.id:
-            return 403, {'success': False, 'error': 'Accès refusé à cette facture'}
+            raise HttpError(403, "Accès refusé à cette facture")
+        patient_id = profile.id
 
-        ok, msg = verifier_eligibilite_paiement(facture.patient_id, mode)
-        if not ok:
-            return 403, {'success': False, 'error': msg or 'Paiement mobile non éligible'}
+    extra = payload.dict() if hasattr(payload, 'dict') else {}
+    code_confirmation = payload.code_confirmation or extra.get('code_confirmation')
+    payment_details = payload.payment_details or extra.get('payment_details') or {}
 
-    if facture.est_soldee():
-        return {"success": False, "error": "Facture déjà soldée"}
-
-    paiement = Paiement.objects.create(
-        facture=facture,
-        montant=payload.montant,
-        mode_paiement=payload.mode_paiement,
-        reference=payload.reference,
-    )
-
-    return {
-        "success": True,
-        "paiement_id": paiement.id,
-        "reste_a_payer": facture.montant_restant(),
-        "est_soldee": facture.est_soldee(),
-    }
+    try:
+        return simulate_payment(
+            facture=facture,
+            montant=payload.montant,
+            mode_raw=payload.mode_paiement,
+            reference=payload.reference,
+            user=user,
+            role=role,
+            patient_id=patient_id or facture.patient_id,
+            code_confirmation=code_confirmation,
+            payment_details=payment_details,
+            skip_eligibility=(role in ('COMPTABLE', 'ADMIN', 'SUPER_ADMIN')),
+        )
+    except ValueError as exc:
+        return 400, {'success': False, 'error': str(exc)}
 
 
 @router.get("/paiements/export")
@@ -655,7 +729,7 @@ def export_paiements(
     if role == "PATIENT":
         profile = getattr(user, "patient_profile", None)
         if not profile:
-            return 403, {"success": False, "error": "Accès refusé"}
+            raise HttpError(403, "Accès refusé")
         paiements = paiements.filter(facture__patient_id=profile.id)
     elif facture_id:
         paiements = paiements.filter(facture_id=facture_id)
@@ -663,38 +737,8 @@ def export_paiements(
     if mode_paiement:
         paiements = paiements.filter(mode_paiement=mode_paiement)
 
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(
-        [
-            "ID",
-            "Numéro Facture",
-            "Patient",
-            "Montant",
-            "Mode Paiement",
-            "Référence",
-            "Date Paiement",
-            "Validé",
-        ]
-    )
-
-    for p in paiements.order_by("-date_paiement"):
-        writer.writerow(
-            [
-                p.id,
-                p.facture.numero_facture,
-                f"{p.facture.patient.nom} {p.facture.patient.prenom}",
-                float(p.montant),
-                p.mode_paiement,
-                p.reference,
-                p.date_paiement.isoformat(),
-                "Oui" if p.est_valide else "Non",
-            ]
-        )
-
-    response = HttpResponse(output.getvalue(), content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = 'attachment; filename="paiements_export.csv"'
-    return response
+    from sghi.utils.exporters import BillingExporter
+    return BillingExporter.export_paiements(paiements.order_by("-date_paiement"))
 
 
 @router.get("/journal")

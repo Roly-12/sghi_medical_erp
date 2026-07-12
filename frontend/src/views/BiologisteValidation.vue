@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <div>
       <h1 class="sghi-page-title">Validation biologiste</h1>
-      <p class="sghi-page-subtitle">Examens en attente de validation et publication.</p>
+      <p class="sghi-page-subtitle">Examens analysés par le laborantin — à valider et publier.</p>
     </div>
 
     <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -29,6 +29,7 @@
               <th class="text-left p-3">Examen</th>
               <th class="text-left p-3">Statut</th>
               <th class="text-left p-3">Date</th>
+              <th class="text-left p-3">Aperçu résultat</th>
               <th class="text-left p-3">Urgence</th>
               <th class="text-right p-3">Actions</th>
             </tr>
@@ -41,12 +42,14 @@
                 <span class="px-2 py-0.5 rounded-full text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">{{ ex.statut }}</span>
               </td>
               <td class="p-3 text-sghi-muted dark:text-gray-400">{{ formatDate(ex.date_prescription) }}</td>
+              <td class="p-3 text-sghi-muted max-w-xs truncate">{{ ex.resultat_apercu || '—' }}</td>
               <td class="p-3">
-                <span v-if="ex.urgent" class="text-red-600 dark:text-red-400 font-bold">⚠️ URGENT</span>
-                <span v-else class="text-gray-400 dark:text-gray-500">Normal</span>
+                <span v-if="ex.urgent" class="text-red-600 dark:text-red-400 font-bold">URGENT</span>
+                <span v-else class="text-sghi-muted">Normal</span>
               </td>
-              <td class="p-3 text-right">
+              <td class="p-3 text-right space-x-2">
                 <button
+                  v-if="ex.statut === 'ANALYSE'"
                   type="button"
                   class="sghi-btn-primary text-xs! py-1.5! px-3!"
                   :disabled="busy === ex.id"
@@ -54,10 +57,20 @@
                 >
                   {{ busy === ex.id ? '...' : 'Valider' }}
                 </button>
+                <button
+                  v-if="ex.statut === 'VALIDE' || ex.statut === 'ANALYSE'"
+                  type="button"
+                  class="rounded-lg border border-sghi-border px-3 py-1.5 text-xs font-medium hover:bg-sghi-sand"
+                  :disabled="busy === ex.id || ex.statut === 'ANALYSE'"
+                  :title="ex.statut === 'ANALYSE' ? 'Validez d\'abord l\'examen' : 'Publier au patient'"
+                  @click="publier(ex.id)"
+                >
+                  Publier
+                </button>
               </td>
             </tr>
             <tr v-if="!examens.length">
-              <td colspan="6" class="p-8 text-center text-sghi-muted dark:text-gray-400">Aucun examen en attente de validation</td>
+              <td colspan="7" class="p-8 text-center text-sghi-muted">Aucun examen en attente — le laborantin doit d'abord saisir les résultats (statut « En analyse »).</td>
             </tr>
           </tbody>
         </table>
@@ -68,7 +81,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { getExamensEnAttente, validerExamenBiologiste } from '../api'
+import { getExamensAValider, validerExamenBiologiste, publierExamen, formatApiError } from '../api'
 import { notifySuccess, notifyError } from '../utils/notify'
 
 const examens = ref([])
@@ -88,10 +101,11 @@ const formatDate = (d) => (d ? new Date(d).toLocaleDateString('fr-FR') : '—')
 
 const load = async () => {
   try {
-    const data = await getExamensEnAttente()
-    examens.value = (data || []).map(e => ({ ...e, urgent: Math.random() > 0.7 }))
-  } catch {
+    const data = await getExamensAValider()
+    examens.value = data || []
+  } catch (e) {
     examens.value = []
+    notifyError(formatApiError(e, 'Impossible de charger les examens à valider.'))
   }
 }
 
@@ -99,10 +113,23 @@ const valider = async (id) => {
   busy.value = id
   try {
     await validerExamenBiologiste(id)
-    notifySuccess('Examen validé avec succès')
+    notifySuccess('Examen validé — vous pouvez le publier pour le patient.')
     await load()
   } catch (e) {
-    notifyError(e.error || 'Erreur validation')
+    notifyError(formatApiError(e, 'Erreur lors de la validation.'))
+  } finally {
+    busy.value = null
+  }
+}
+
+const publier = async (id) => {
+  busy.value = id
+  try {
+    await publierExamen(id)
+    notifySuccess('Résultat publié — visible par le patient.')
+    await load()
+  } catch (e) {
+    notifyError(formatApiError(e, 'Erreur lors de la publication.'))
   } finally {
     busy.value = null
   }

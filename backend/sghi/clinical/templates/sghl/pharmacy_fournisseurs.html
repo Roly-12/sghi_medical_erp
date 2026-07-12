@@ -35,7 +35,7 @@
     <thead><tr><th>Fournisseur</th><th>Code</th><th>Contact</th><th></th></tr></thead>
     <tbody>{% for f in fournisseurs %}<tr>
       <td class="font-medium">{{ f.nom }}</td><td>{{ f.code }}</td><td>{{ f.telephone }}</td>
-      <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ f.id }}"/>
+      <td><form method="post" data-confirm-title="Supprimer ce fournisseur ?">{% csrf_token %}<input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ f.id }}"/>
         <button class="text-error text-xs">Désactiver</button></form></td>
     </tr>{% endfor %}</tbody>
   </table>

@@ -1,11 +1,11 @@
-// ignore_for_file: use_build_context_synchronously
-
+import 'package:cross_file/cross_file.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import '../services/auth_service.dart';
-import '../services/storage_service.dart';
+import '../services/api_service.dart';
+import '../services/site_settings_service.dart';
 import '../widgets/app_scaffold.dart';
-import '../config/app_routes.dart';
 
+/// Paramètres établissement — aligné sur `Settings.vue`.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -14,48 +14,103 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _storageService = StorageService();
-
-  bool _notificationsEnabled = true;
-  bool _darkModeEnabled = false;
-  bool _offlineModeEnabled = false;
-  String? _username;
-  String? _role;
+  final _api = ApiService();
+  final _nom = TextEditingController();
+  final _adresse = TextEditingController();
+  final _telephone = TextEditingController();
+  final _email = TextEditingController();
+  final _footer = TextEditingController();
+  final _couleurCtrl = TextEditingController();
+  String? _logoUrl;
+  bool _loading = true;
+  bool _editing = false;
+  bool _saving = false;
+  bool _uploadingLogo = false;
 
   @override
   void initState() {
     super.initState();
-    _loadSettings();
-    _loadUser();
+    _load();
   }
 
-  Future<void> _loadUser() async {
-    _username = await AuthService.getDisplayName();
-    _role = await AuthService.getRole();
-    if (mounted) setState(() {});
+  @override
+  void dispose() {
+    _nom.dispose();
+    _adresse.dispose();
+    _telephone.dispose();
+    _email.dispose();
+    _footer.dispose();
+    _couleurCtrl.dispose();
+    super.dispose();
   }
 
-  Future<void> _loadSettings() async {
-    final settings = await _storageService.getSettings();
-    setState(() {
-      _notificationsEnabled = settings['notifications'] ?? true;
-      _darkModeEnabled = settings['darkMode'] ?? false;
-      _offlineModeEnabled = settings['offlineMode'] ?? false;
-    });
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final p = await _api.getParametresSite();
+      _nom.text = p['nom_site']?.toString() ?? '';
+      _adresse.text = p['adresse_siege']?.toString() ?? '';
+      _telephone.text = p['telephone_contact']?.toString() ?? '';
+      _email.text = p['email_contact']?.toString() ?? '';
+      _footer.text = p['footer_texte']?.toString() ?? '';
+      _couleurCtrl.text = p['couleur_primaire']?.toString() ?? '#0d5c52';
+      _logoUrl = SiteSettingsService.resolveLogoUrl(p['logo_url']?.toString());
+      if (_logoUrl != null && _logoUrl!.isEmpty) _logoUrl = null;
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _saveSettings() async {
-    await _storageService.saveSettings({
-      'notifications': _notificationsEnabled,
-      'darkMode': _darkModeEnabled,
-      'offlineMode': _offlineModeEnabled,
-    });
+  Future<void> _pickLogo() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.image);
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    List<int>? bytes = file.bytes;
+    if (bytes == null && file.path != null) {
+      bytes = await XFile(file.path!).readAsBytes();
+    }
+    if (bytes == null) return;
+    setState(() => _uploadingLogo = true);
+    try {
+      await _api.uploadSiteLogo(bytes, filename: file.name);
+      await SiteSettingsService.instance.load(force: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Logo mis à jour')));
+        await _load();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible de téléverser le logo')),
+        );
+      }
+    }
+    if (mounted) setState(() => _uploadingLogo = false);
   }
 
-  Future<void> _logout() async {
-    await AuthService.logout();
-    if (!mounted) return;
-    Navigator.pushReplacementNamed(context, AppRoutes.accueil);
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await _api.updateParametresSite({
+        'nom_site': _nom.text.trim(),
+        'adresse_siege': _adresse.text.trim(),
+        'telephone_contact': _telephone.text.trim(),
+        'email_contact': _email.text.trim(),
+        'footer_texte': _footer.text.trim(),
+        'couleur_primaire': _couleurCtrl.text.trim(),
+      });
+      await SiteSettingsService.instance.load(force: true);
+      if (mounted) {
+        setState(() => _editing = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paramètres enregistrés')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible d\'enregistrer')),
+        );
+      }
+    }
+    if (mounted) setState(() => _saving = false);
   }
 
   @override
@@ -63,182 +118,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return AppScaffold(
       title: 'Paramètres',
       variant: 'staff',
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      actions: [
+        if (!_loading)
+          TextButton(
+            onPressed: _saving
+                ? null
+                : () {
+                    if (_editing) {
+                      _save();
+                    } else {
+                      setState(() => _editing = true);
+                    }
+                  },
+            child: Text(
+              _editing ? (_saving ? '…' : 'Enregistrer') : 'Modifier',
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+      ],
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
                 children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 30,
-                        child: Text(
-                          _username?.substring(0, 1).toUpperCase() ?? 'U',
-                        ),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Logo de l\'établissement', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              if (_logoUrl != null)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.network(_logoUrl!, width: 72, height: 72, fit: BoxFit.contain),
+                                )
+                              else
+                                Container(
+                                  width: 72,
+                                  height: 72,
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: Colors.grey.shade300),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Icon(Icons.image, color: Colors.grey),
+                                ),
+                              const SizedBox(width: 16),
+                              FilledButton.icon(
+                                onPressed: _uploadingLogo ? null : _pickLogo,
+                                icon: _uploadingLogo
+                                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                    : const Icon(Icons.upload),
+                                label: const Text('Téléverser'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _username ?? 'Utilisateur',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('Informations', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 12),
+                          _field('Nom du site', _nom, editing: _editing),
+                          _field('Adresse', _adresse, editing: _editing),
+                          _field('Téléphone', _telephone, editing: _editing, keyboard: TextInputType.phone),
+                          _field('Email contact', _email, editing: _editing, keyboard: TextInputType.emailAddress),
+                          _field('Pied de page', _footer, editing: _editing),
+                          if (_editing) ...[
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _couleurCtrl,
+                              decoration: const InputDecoration(labelText: 'Couleur primaire (#hex)'),
+                            ),
+                          ] else
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Couleur primaire'),
+                              trailing: Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: SiteSettingsService.instance.primaryColor,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                             ),
-                            Text(
-                              _role ?? 'Rôle inconnu',
-                              style: TextStyle(color: Colors.grey.shade600),
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.edit),
-                        onPressed: () {},
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Préférences',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: SwitchListTile(
-              title: const Text('Notifications'),
-              subtitle: const Text('Recevoir les notifications push'),
-              value: _notificationsEnabled,
-              onChanged: (value) {
-                setState(() => _notificationsEnabled = value);
-                _saveSettings();
-              },
-            ),
-          ),
-          Card(
-            child: SwitchListTile(
-              title: const Text('Mode sombre'),
-              subtitle: const Text('Activer le thème sombre'),
-              value: _darkModeEnabled,
-              onChanged: (value) {
-                setState(() => _darkModeEnabled = value);
-                _saveSettings();
-              },
-            ),
-          ),
-          Card(
-            child: SwitchListTile(
-              title: const Text('Mode hors ligne'),
-              subtitle: const Text('Permettre l\'utilisation hors ligne'),
-              value: _offlineModeEnabled,
-              onChanged: (value) {
-                setState(() => _offlineModeEnabled = value);
-                _saveSettings();
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Données',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.download),
-              title: const Text('Télécharger les données hors ligne'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () {
-                // TODO: Implement offline data download
-              },
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.delete),
-              title: const Text('Effacer le cache'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () async {
-                await _storageService.clearCache();
-                if (!mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('Cache effacé')));
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'À propos',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.info),
-              title: const Text('Version de l\'application'),
-              subtitle: const Text('1.0.0'),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.contact_mail),
-              title: const Text('Contact support'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () {
-                Navigator.pushNamed(context, AppRoutes.contact);
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.logout, color: Colors.red),
-              title: const Text(
-                'Déconnexion',
-                style: TextStyle(color: Colors.red),
-              ),
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('Déconnexion'),
-                    content: const Text(
-                      'Voulez-vous vraiment vous déconnecter?',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Annuler'),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _logout();
-                        },
-                        child: const Text(
-                          'Déconnecter',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+    );
+  }
+
+  Widget _field(String label, TextEditingController c, {required bool editing, TextInputType? keyboard}) {
+    if (!editing) {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+        subtitle: Text(c.text.isEmpty ? '—' : c.text),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        controller: c,
+        keyboardType: keyboard,
+        decoration: InputDecoration(labelText: label),
       ),
     );
   }

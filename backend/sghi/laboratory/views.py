@@ -257,71 +257,65 @@ def validate_resultat(request, examen_id: int, payload: ValidateResultatSchema):
 
 @router.get("/examens/{examen_id}/pdf", tags=["Laboratoire"])
 def get_resultat_pdf(request, examen_id: int):
-    """Télécharger le résultat d'examen en PDF"""
+    """Télécharger le résultat d'examen en PDF avec branding site + QR."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.lib.styles import getSampleStyleSheet
+    from sghi.document_branding import get_site_branding, pdf_header_block, pdf_footer_block, qr_flowable
+
     try:
         examen = Examen.objects.select_related('patient', 'type_examen', 'medecin').get(pk=examen_id)
     except Examen.DoesNotExist:
         raise HttpError(404, "Examen non trouvé")
-    
+
     if not hasattr(examen, 'resultat') or not examen.resultat:
         raise HttpError(400, "Pas de résultat disponible")
-    
+
     resultat = examen.resultat
-    
-    # Générer le PDF
-    pdf_buffer = BytesIO()
-    doc = SimpleDocTemplate(pdf_buffer, pagesize=letter)
+    branding = get_site_branding()
     styles = getSampleStyleSheet()
-    story = []
-    
-    # En-tête
-    story.append(Paragraph("<b>RÉSULTAT D'EXAMEN LABORATOIRE</b>", styles['Heading1']))
-    story.append(Spacer(1, 0.3 * 72))
-    
-    # Infos examen
-    story.append(Paragraph(f"<b>Patient:</b> {examen.patient.prenom} {examen.patient.nom}", styles['Normal']))
-    story.append(Paragraph(f"<b>Type d'examen:</b> {examen.type_examen.nom}", styles['Normal']))
-    story.append(Paragraph(f"<b>Code:</b> {examen.type_examen.code}", styles['Normal']))
-    story.append(Spacer(1, 0.2 * 72))
-    
-    # Dates
-    story.append(Paragraph(f"<b>Date de commande:</b> {examen.date_commande.strftime('%d/%m/%Y %H:%M')}", styles['Normal']))
+    pdf_buffer = BytesIO()
+    doc = SimpleDocTemplate(pdf_buffer, pagesize=A4, topMargin=18, bottomMargin=18)
+    story = pdf_header_block(
+        "COMPTE-RENDU DE LABORATOIRE",
+        f"Examen n° {examen_id} — {examen.type_examen.nom}",
+        branding,
+    )
+
+    story.append(Paragraph(f"<b>Patient :</b> {examen.patient.prenom} {examen.patient.nom}", styles['Normal']))
+    story.append(Paragraph(f"<b>Code examen :</b> {examen.type_examen.code}", styles['Normal']))
+    story.append(Paragraph(f"<b>Prescrit le :</b> {examen.date_commande.strftime('%d/%m/%Y %H:%M')}", styles['Normal']))
     if resultat.date_validation:
-        story.append(Paragraph(f"<b>Date de validation:</b> {resultat.date_validation.strftime('%d/%m/%Y %H:%M')}", styles['Normal']))
-        story.append(Paragraph(f"<b>Validé par:</b> {resultat.valide_par}", styles['Normal']))
-    story.append(Spacer(1, 0.3 * 72))
-    
-    # Résultat
-    story.append(Paragraph("<b>RÉSULTAT:</b>", styles['Heading2']))
+        story.append(Paragraph(f"<b>Validé le :</b> {resultat.date_validation.strftime('%d/%m/%Y %H:%M')} par {resultat.valide_par}", styles['Normal']))
+    story.append(Spacer(1, 16))
+    story.append(Paragraph("<b>RÉSULTAT</b>", styles['Heading2']))
     story.append(Paragraph(resultat.resultat, styles['Normal']))
-    story.append(Spacer(1, 0.2 * 72))
-    
-    # Valeurs si présentes
+
     if resultat.valeurs:
-        story.append(Paragraph("<b>VALEURS DÉTAILLÉES:</b>", styles['Heading3']))
+        story.append(Spacer(1, 12))
         data = [['Paramètre', 'Valeur']]
         for key, value in resultat.valeurs.items():
             data.append([str(key), str(value)])
-        
-        table = Table(data)
+        table = Table(data, colWidths=[180, 180])
         table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('GRID', (0, 0), (-1, -1), 1, colors.black)
+            ('BACKGROUND', (0, 0), (-1, 0), branding['primary_rl']),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
         ]))
         story.append(table)
-        story.append(Spacer(1, 0.2 * 72))
-    
-    # Commentaire
+
     if resultat.commentaire:
-        story.append(Paragraph("<b>COMMENTAIRES:</b>", styles['Heading3']))
+        story.append(Spacer(1, 12))
+        story.append(Paragraph("<b>Commentaires</b>", styles['Heading3']))
         story.append(Paragraph(resultat.commentaire, styles['Normal']))
-    
+
+    verify_url = f"{getattr(__import__('django.conf', fromlist=['settings']).settings, 'PUBLIC_BASE_URL', '').rstrip('/')}/api/v1/laboratory/examens/{examen_id}/pdf"
+    story.append(Spacer(1, 20))
+    story.extend(qr_flowable(verify_url))
+    story.extend(pdf_footer_block(branding))
+
     doc.build(story)
     pdf_buffer.seek(0)
-    
     return FileResponse(pdf_buffer, as_attachment=True, filename=f"resultat_{examen_id}.pdf")
 
 

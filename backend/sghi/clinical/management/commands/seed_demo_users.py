@@ -18,9 +18,19 @@ DEMO_USERS = [
 
 
 class Command(BaseCommand):
-    help = 'Crée les comptes de démonstration SGHI (identifiants connus)'
+    help = (
+        'Comptes de DÉMONSTRATION uniquement (dev local). '
+        'NE PAS utiliser en production ni après hébergement — '
+        'utiliser create_super_admin à la place.'
+    )
 
     def handle(self, *args, **options):
+        self.stdout.write(
+            self.style.WARNING(
+                'ATTENTION : comptes de démo avec mots de passe connus — dev uniquement.\n'
+                'En production / correction : python manage.py create_super_admin\n'
+            )
+        )
         self.stdout.write('Création des utilisateurs de démonstration...\n')
 
         for email, prenom, nom, role_code, password in DEMO_USERS:

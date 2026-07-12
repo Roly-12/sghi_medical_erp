@@ -22,7 +22,10 @@ def test_patients_list_staff_ok(client):
 def test_dashboard_requires_staff(client):
     patient_user = User.objects.create_user('pat@test.com', 'pat@test.com', 'pass12345')
     Role.objects.create(user=patient_user, role='PATIENT')
-    Patient.objects.create(user=patient_user, nom='Test', prenom='Pat', telephone='081', email='pat@test.com')
+    Patient.objects.get_or_create(
+        user=patient_user,
+        defaults={'nom': 'Test', 'prenom': 'Pat', 'telephone': '081', 'email': 'pat@test.com'},
+    )
     client.force_login(patient_user)
     response = client.get('/api/v1/dashboard/stats')
     assert response.status_code == 403
@@ -88,3 +91,116 @@ def test_public_medecins_no_auth(client):
     response = client.get('/api/v1/public/medecins')
     assert response.status_code == 200
     assert isinstance(response.json(), list)
+
+
+@pytest.mark.django_db
+def test_login_rate_limit_by_ip(client):
+    from django.core.cache import cache
+    cache.clear()
+    headers = {'HTTP_X_FORWARDED_FOR': '10.0.0.1'}
+    for i in range(6):
+        r = client.post(
+            '/api/v1/login',
+            data={'username': f'user{i}@test.com', 'password': 'wrong'},
+            content_type='application/json',
+            **headers,
+        )
+    assert r.status_code == 429
+    body = r.json()
+    msg = (body.get('error') or body.get('detail') or '').lower()
+    assert 'trop de tentatives' in msg
+
+
+@pytest.mark.django_db
+def test_login_account_lockout_after_failures(client):
+    from django.core.cache import cache
+    from django.contrib.auth.models import User
+    from clinical.models import Role
+
+    cache.clear()
+    user = User.objects.create_user('lockme@test.com', 'lockme@test.com', 'correctpass')
+    Role.objects.create(user=user, role='PATIENT')
+    headers = {'HTTP_X_FORWARDED_FOR': '10.0.0.50'}
+
+    for _ in range(4):
+        r = client.post(
+            '/api/v1/login',
+            data={'username': 'lockme@test.com', 'password': 'wrongpass'},
+            content_type='application/json',
+            **headers,
+        )
+        assert r.status_code == 401
+
+    r = client.post(
+        '/api/v1/login',
+        data={'username': 'lockme@test.com', 'password': 'wrongpass'},
+        content_type='application/json',
+        **headers,
+    )
+    assert r.status_code == 429
+    body = r.json()
+    msg = (body.get('detail') or body.get('error') or '').lower()
+    assert 'verrouillé' in msg or 'trop de tentatives' in msg
+
+
+@pytest.mark.django_db
+def test_login_clears_lockout_on_success(client):
+    from django.core.cache import cache
+    from django.contrib.auth.models import User
+    from clinical.models import Role, Patient
+
+    cache.clear()
+    user = User.objects.create_user('unlock2@test.com', 'unlock2@test.com', 'goodpass123')
+    Role.objects.create(user=user, role='PATIENT')
+    Patient.objects.get_or_create(
+        user=user,
+        defaults={'nom': 'U', 'prenom': 'T', 'telephone': '082', 'email': 'unlock2@test.com'},
+    )
+    headers = {'HTTP_X_FORWARDED_FOR': '10.0.0.51'}
+
+    for _ in range(3):
+        client.post(
+            '/api/v1/login',
+            data={'username': 'unlock2@test.com', 'password': 'bad'},
+            content_type='application/json',
+            **headers,
+        )
+
+    r = client.post(
+        '/api/v1/login',
+        data={'username': 'unlock2@test.com', 'password': 'goodpass123'},
+        content_type='application/json',
+        **headers,
+    )
+    assert r.status_code == 200
+
+
+@pytest.mark.django_db
+def test_mfa_lockout_after_wrong_codes(client):
+    from django.core.cache import cache
+    from django.contrib.auth.models import User
+    from clinical.models import Role
+    from sghi.mfa_store import normalize_email, store_pending_login
+
+    cache.clear()
+    user = User.objects.create_user('mfa3@test.com', 'mfa3@test.com', 'pass12345')
+    Role.objects.create(user=user, role='ADMIN')
+    email = normalize_email(user.email)
+    store_pending_login(email, user.id, '123456')
+    headers = {'HTTP_X_FORWARDED_FOR': '10.0.0.52'}
+
+    for _ in range(4):
+        client.post(
+            '/api/v1/verify-mfa',
+            data={'email': email, 'code': '000000'},
+            content_type='application/json',
+            **headers,
+        )
+
+    r = client.post(
+        '/api/v1/verify-mfa',
+        data={'email': email, 'code': '000000'},
+        content_type='application/json',
+        **headers,
+    )
+    assert r.status_code == 429

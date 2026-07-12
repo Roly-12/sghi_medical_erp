@@ -1,5 +1,5 @@
 <template>
-  <div class="p-6">
+  <div class="p-4 sm:p-6">
     <h1 class="text-2xl font-bold mb-6">Mouvement de stock</h1>
     
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -74,7 +74,8 @@ const submitMovement = async () => {
 
 const loadData = async () => {
   try {
-    produits.value = await getPharmacyProducts()
+    const productsPage = await getPharmacyProducts(1, 100)
+    produits.value = productsPage?.items || []
     mouvements.value = await getPharmacyMovements()
   } catch (error) {
     console.error(error)

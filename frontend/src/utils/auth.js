@@ -2,7 +2,7 @@ export const STAFF_ROLES = ['ADMIN', 'SUPER_ADMIN', 'SECRETAIRE', 'MEDECIN', 'IN
 
 export const GUEST_PUBLIC_PATHS = [
   '/accueil', '/a-propos', '/contact', '/login', '/login-staff', '/register', '/verify-mfa',
-  '/forgot-password', '/reset-password',
+  '/forgot-password', '/reset-password', '/installation',
   '/medecins', '/rendez-vous', '/pharmacie-boutique',
 ]
 

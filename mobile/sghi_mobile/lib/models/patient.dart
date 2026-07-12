@@ -1,3 +1,4 @@
+import '../utils/parse_id.dart';
 class Patient {
   final int id;
   final String nom;
@@ -21,7 +22,7 @@ class Patient {
 
   factory Patient.fromJson(Map<String, dynamic> json) {
     return Patient(
-      id: json['id'],
+      id: parseIdOrThrow(json['id']),
       nom: json['nom'] ?? '',
       prenom: json['prenom'] ?? '',
       telephone: json['telephone'] ?? '',

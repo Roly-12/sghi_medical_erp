@@ -89,6 +89,20 @@ def list_specialites(request):
     return {"specialites": list(specs)}
 
 
+@router.get("/stats")
+def public_stats(request):
+    """Chiffres clés agrégés pour la page d'accueil — aucune donnée individuelle,
+    uniquement des comptages globaux (pas de fuite d'information patient)."""
+    from clinical.models import Service
+
+    return {
+        "patients_suivis": Patient.objects.count(),
+        "medecins_actifs": Medecin.objects.filter(user__is_active=True).exclude(est_visible_portail=False).count(),
+        "specialites": Medecin.objects.values_list("specialite", flat=True).distinct().count(),
+        "services": Service.objects.count(),
+    }
+
+
 @router.get("/medecins/{medecin_id}/creneaux")
 def creneaux_disponibles(request, medecin_id: int, date: str):
     """Créneaux RDV basés sur disponibilités médecin (CdC mobile)."""
@@ -154,16 +168,17 @@ def create_rendez_vous(request, payload: RendezVousIn):
         date_heure=payload.date_heure,
         motif=payload.motif,
     )
+    email_sent = False
     try:
         from clinical.rdv_notifications import notifier_rdv
-
         notifier_rdv(rdv, "demande")
+        email_sent = True
     except Exception:
         pass
     return {
         "success": True,
         "id": rdv.id,
-        "message": "Rendez-vous demandé — email de confirmation envoyé",
+        "message": "Rendez-vous demandé avec succès" + (" — un email de confirmation vous a été envoyé" if email_sent else ""),
     }
 
 

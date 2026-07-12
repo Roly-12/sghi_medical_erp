@@ -2,33 +2,31 @@
   <div class="space-y-6">
     <div>
       <h1 class="sghi-page-title">Enregistrement des paiements</h1>
-      <p class="sghi-page-subtitle">Espèces ou Mobile Money — reçu de consultation obligatoire.</p>
+      <p class="sghi-page-subtitle">Enregistrement rapide avec plusieurs modes de paiement — reçu de consultation obligatoire pour les paiements mobiles.</p>
     </div>
 
-    <!-- Mode de paiement -->
-    <div class="flex gap-4 mb-4">
-      <button
-        @click="modePaiement = 'ESPECES'"
-        :class="[
-          'px-4 py-2 rounded-lg font-semibold transition',
-          modePaiement === 'ESPECES' 
-            ? 'bg-blue-600 text-white' 
-            : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
-        ]"
-      >
-        💰 Espèces
-      </button>
-      <button
-        @click="modePaiement = 'MOBILE'"
-        :class="[
-          'px-4 py-2 rounded-lg font-semibold transition',
-          modePaiement === 'MOBILE' 
-            ? 'bg-purple-600 text-white' 
-            : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
-        ]"
-      >
-        📱 Mobile Money
-      </button>
+    <div class="sghi-card p-4 sm:p-5">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 class="text-lg font-semibold dark:text-white">Ajouter une transaction</h2>
+          <p class="text-sm text-sghi-muted dark:text-gray-400">Choisissez un mode de paiement pour enregistrer une transaction rapidement.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="option in paiementOptions"
+            :key="option.value"
+            @click="openModal(null, option.value)"
+            :class="[
+              'px-3 py-2 rounded-full font-semibold transition text-sm',
+              modePaiement === option.value
+                ? option.activeClass
+                : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+            ]"
+          >
+            + {{ option.label }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Liste des factures -->
@@ -66,7 +64,7 @@
                   @click="openModal(f)"
                   :disabled="f.montant_restant <= 0"
                 >
-                  {{ modePaiement === 'ESPECES' ? 'Encaisser' : 'Payer mobile' }}
+                  Enregistrer
                 </button>
               </td>
             </tr>
@@ -81,10 +79,10 @@
     </div>
 
     <!-- Modal Paiement -->
-    <div v-if="showModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="showModal = false">
-      <div class="sghi-card w-full max-w-md p-6 dark:bg-slate-900">
+    <div v-if="showModal" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4" @click.self="showModal = false">
+      <div class="sghi-card w-full max-w-md p-4 sm:p-6 dark:bg-slate-900">
         <h2 class="font-display text-xl font-bold dark:text-white mb-2">
-          {{ modePaiement === 'ESPECES' ? 'Paiement espèces' : 'Paiement Mobile Money' }}
+          {{ currentPaymentTitle }}
         </h2>
         <p class="text-sm text-sghi-muted dark:text-gray-400 mb-4">
           Facture {{ selected?.numero_facture }} — reste {{ formatMoney(selected?.montant_restant) }}
@@ -102,6 +100,16 @@
 
         <form @submit.prevent="submit" class="space-y-4">
           <div>
+            <label class="block text-sm font-medium dark:text-gray-300 mb-1">Facture concernée</label>
+            <select v-model="selectedInvoiceId" class="sghi-input dark:bg-slate-800 dark:text-white" @change="onInvoiceChange">
+              <option :value="null">Sélectionner une facture</option>
+              <option v-for="facture in facturesEnAttente" :key="facture.id" :value="facture.id">
+                {{ facture.numero_facture }} — {{ facture.patient }} (reste {{ formatMoney(facture.montant_restant) }})
+              </option>
+            </select>
+          </div>
+
+          <div>
             <label class="block text-sm font-medium dark:text-gray-300 mb-1">Montant (FCFA)</label>
             <input
               v-model.number="montant"
@@ -114,7 +122,6 @@
             />
           </div>
 
-          <!-- Mode Mobile Money -->
           <div v-if="modePaiement === 'MOBILE'" class="space-y-3">
             <div>
               <label class="block text-sm font-medium dark:text-gray-300 mb-1">Numéro de téléphone</label>
@@ -137,21 +144,62 @@
             </div>
             <div>
               <label class="block text-sm font-medium dark:text-gray-300 mb-1">Code de confirmation (4 chiffres)</label>
-              <input
+              <PasswordInput
                 v-model="codeConfirmation"
-                type="password"
                 maxlength="4"
+                input-class="sghi-input dark:bg-slate-800 dark:text-white text-center text-xl tracking-widest"
                 placeholder="****"
-                class="sghi-input dark:bg-slate-800 dark:text-white text-center text-xl tracking-widest"
                 required
               />
             </div>
           </div>
 
-          <div class="flex gap-2 justify-end">
+          <div v-if="modePaiement === 'CARTE'" class="space-y-3">
+            <div>
+              <label class="block text-sm font-medium dark:text-gray-300 mb-1">Numéro de carte</label>
+              <input v-model="cardNumber" type="text" inputmode="numeric" placeholder="0000 0000 0000 0000" class="sghi-input dark:bg-slate-800 dark:text-white" required />
+            </div>
+            <div class="flex gap-2">
+              <div class="flex-1">
+                <label class="block text-sm font-medium dark:text-gray-300 mb-1">Mois (MM)</label>
+                <input v-model="cardExpMonth" type="text" maxlength="2" placeholder="MM" class="sghi-input dark:bg-slate-800 dark:text-white" required />
+              </div>
+              <div class="flex-1">
+                <label class="block text-sm font-medium dark:text-gray-300 mb-1">Année (AA)</label>
+                <input v-model="cardExpYear" type="text" maxlength="2" placeholder="AA" class="sghi-input dark:bg-slate-800 dark:text-white" required />
+              </div>
+              <div class="w-28">
+                <label class="block text-sm font-medium dark:text-gray-300 mb-1">CVV</label>
+                <PasswordInput
+                  v-model="cardCvv"
+                  maxlength="4"
+                  input-class="sghi-input dark:bg-slate-800 dark:text-white text-center"
+                  placeholder="•••"
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          <div v-if="modePaiement === 'VIREMENT'" class="space-y-3">
+            <div>
+              <label class="block text-sm font-medium dark:text-gray-300 mb-1">IBAN / Numéro de compte</label>
+              <input v-model="iban" type="text" placeholder="FR76 3000 6000 0112 3456 7890 189" class="sghi-input dark:bg-slate-800 dark:text-white" required />
+            </div>
+            <div>
+              <label class="block text-sm font-medium dark:text-gray-300 mb-1">BIC / SWIFT</label>
+              <input v-model="bic" type="text" placeholder="BIC" class="sghi-input dark:bg-slate-800 dark:text-white" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium dark:text-gray-300 mb-1">Référence bancaire</label>
+              <input v-model="bankReference" type="text" placeholder="Référence virement" class="sghi-input dark:bg-slate-800 dark:text-white" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 justify-end">
             <button type="button" class="sghi-btn-ghost dark:text-gray-300" @click="showModal = false">Annuler</button>
             <button type="submit" class="sghi-btn-primary" :disabled="loading">
-              {{ loading ? 'Enregistrement…' : 'Confirmer' }}
+              {{ loading ? 'Enregistrement…' : 'Enregistrer le paiement' }}
             </button>
           </div>
         </form>
@@ -159,8 +207,8 @@
     </div>
 
     <!-- Modal Confirmation Mobile -->
-    <div v-if="showConfirmation" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="showConfirmation = false">
-      <div class="sghi-card w-full max-w-md p-6 dark:bg-slate-900">
+    <div v-if="showConfirmation" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4" @click.self="showConfirmation = false">
+      <div class="sghi-card w-full max-w-md p-4 sm:p-6 dark:bg-slate-900">
         <div class="text-center mb-6">
           <span class="material-symbols-outlined text-5xl text-purple-600">smartphone</span>
           <h2 class="font-display text-xl font-bold dark:text-white mt-2">Confirmation paiement</h2>
@@ -183,6 +231,7 @@ import { ref, computed, onMounted } from 'vue'
 import { getFactures, addPaiement } from '../api'
 import { formatFCFA } from '../utils/money'
 import { notifySuccess, notifyError } from '../utils/notify'
+import PasswordInput from '../components/PasswordInput.vue'
 
 const formatMoney = formatFCFA
 const factures = ref([])
@@ -192,11 +241,36 @@ const selected = ref(null)
 const montant = ref(0)
 const loading = ref(false)
 const modePaiement = ref('ESPECES')
+const selectedInvoiceId = ref(null)
+const paiementOptions = [
+  { value: 'ESPECES', label: 'Paiement', activeClass: 'bg-blue-600 text-white' },
+  { value: 'CARTE', label: 'Carte', activeClass: 'bg-slate-700 text-white' },
+  { value: 'VIREMENT', label: 'Virement', activeClass: 'bg-emerald-700 text-white' },
+  { value: 'MOBILE', label: 'Mobile', activeClass: 'bg-purple-600 text-white' },
+]
+
+const currentPaymentTitle = computed(() => {
+  const mapping = {
+    ESPECES: 'Paiement',
+    CARTE: 'Paiement carte',
+    VIREMENT: 'Paiement virement',
+    MOBILE: 'Paiement mobile',
+  }
+  return mapping[modePaiement.value] || 'Paiement'
+})
 
 // Mobile Money
 const telephone = ref('')
 const operateur = ref('')
 const codeConfirmation = ref('')
+// Card / bank fields
+const cardNumber = ref('')
+const cardExpMonth = ref('')
+const cardExpYear = ref('')
+const cardCvv = ref('')
+const iban = ref('')
+const bic = ref('')
+const bankReference = ref('')
 const confirmationPatient = ref('')
 const confirmationMontant = ref(0)
 
@@ -204,27 +278,45 @@ const facturesEnAttente = computed(() => factures.value.filter(f => f.montant_re
 
 const load = async () => {
   try {
-    factures.value = await getFactures()
+    const data = await getFactures(1, 100)
+    factures.value = data.items || []
   } catch {
     factures.value = []
   }
 }
 
-const openModal = (f) => {
+const openModal = (f = null, selectedMode = modePaiement.value) => {
+  modePaiement.value = selectedMode
   selected.value = f
-  montant.value = f.montant_restant
+  selectedInvoiceId.value = f?.id ?? null
+  montant.value = f?.montant_restant || 0
   telephone.value = ''
   operateur.value = ''
   codeConfirmation.value = ''
+  // reset card / bank fields
+  cardNumber.value = ''
+  cardExpMonth.value = ''
+  cardExpYear.value = ''
+  cardCvv.value = ''
+  iban.value = ''
+  bic.value = ''
+  bankReference.value = ''
   showModal.value = true
 }
 
+const onInvoiceChange = () => {
+  const invoice = factures.value.find((item) => item.id === Number(selectedInvoiceId.value)) || null
+  selected.value = invoice
+  montant.value = invoice?.montant_restant || 0
+}
+
 const submit = async () => {
-  if (!selected.value) return
+  if (!selected.value) {
+    notifyError('Sélectionnez d’abord une facture')
+    return
+  }
   
-  // Mode Mobile Money
   if (modePaiement.value === 'MOBILE') {
-    // Simuler la confirmation
     confirmationPatient.value = selected.value.patient
     confirmationMontant.value = montant.value
     showModal.value = false
@@ -232,16 +324,67 @@ const submit = async () => {
     return
   }
 
-  // Mode Espèces
+  // Validation spécifique par mode
+  if (modePaiement.value === 'CARTE') {
+    if (!cardNumber.value || cardNumber.value.replace(/\s+/g, '').length < 13) {
+      notifyError('Numéro de carte invalide')
+      return
+    }
+    if (!cardExpMonth.value || Number(cardExpMonth.value) < 1 || Number(cardExpMonth.value) > 12) {
+      notifyError('Mois d\'expiration invalide')
+      return
+    }
+    if (!cardExpYear.value || cardExpYear.value.length !== 2) {
+      notifyError('Année d\'expiration invalide (AA)')
+      return
+    }
+    if (!cardCvv.value || (cardCvv.value.length !== 3 && cardCvv.value.length !== 4)) {
+      notifyError('CVV invalide')
+      return
+    }
+  }
+
+  if (modePaiement.value === 'VIREMENT') {
+    if (!iban.value) {
+      notifyError('IBAN ou numéro de compte requis')
+      return
+    }
+  }
+
   loading.value = true
   try {
-    await addPaiement(selected.value.id, {
+    const payload = {
       montant: montant.value,
-      mode_paiement: 'ESPECES',
-      reference: '',
-    })
-    notifySuccess('Paiement espèces enregistré')
+      mode_paiement: modePaiement.value,
+      reference: modePaiement.value === 'CARTE' ? `CARTE-${cardNumber.value.slice(-4)}` : modePaiement.value === 'VIREMENT' ? (bankReference.value || 'VIREMENT') : 'ESPECES',
+      payment_details: {}
+    }
+    if (modePaiement.value === 'CARTE') {
+      payload.payment_details = {
+        card_last4: cardNumber.value.replace(/\s+/g, '').slice(-4),
+        exp_month: cardExpMonth.value,
+        exp_year: cardExpYear.value,
+      }
+    }
+    if (modePaiement.value === 'VIREMENT') {
+      payload.payment_details = {
+        iban: iban.value,
+        bic: bic.value,
+        reference: bankReference.value,
+      }
+    }
+
+    await addPaiement(selected.value.id, payload)
+    notifySuccess(`Paiement enregistré`)
     showModal.value = false
+    // reset sensitive fields
+    cardNumber.value = ''
+    cardExpMonth.value = ''
+    cardExpYear.value = ''
+    cardCvv.value = ''
+    iban.value = ''
+    bic.value = ''
+    bankReference.value = ''
     await load()
   } catch (e) {
     notifyError(e.error || 'Erreur enregistrement')
@@ -268,6 +411,7 @@ const confirmMobilePayment = async () => {
       montant: montant.value,
       mode_paiement: operateur.value,
       reference: `${operateur.value}-${telephone.value}-${Date.now().toString().slice(-6)}`,
+      code_confirmation: codeConfirmation.value,
     })
 
     notifySuccess(`Paiement ${operateur.value} Mobile Money validé`)

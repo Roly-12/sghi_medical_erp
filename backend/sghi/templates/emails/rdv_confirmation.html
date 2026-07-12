@@ -1,13 +1,51 @@
 <!DOCTYPE html>
-<html><body style="font-family:Arial,sans-serif;color:#0f172a">
-  <h2 style="color:#0c4a6e">Confirmation de rendez-vous</h2>
-  <p>Bonjour {{ patient.prenom }} {{ patient.nom }},</p>
-  <p>Votre rendez-vous a bien été enregistré :</p>
-  <ul>
-    <li><strong>Médecin :</strong> Dr {{ medecin.user.last_name }} {{ medecin.user.first_name }} ({{ medecin.specialite }})</li>
-    <li><strong>Date :</strong> {{ rdv.date_heure|date:"d/m/Y à H:i" }}</li>
-    <li><strong>Motif :</strong> {{ rdv.motif|default:"Consultation" }}</li>
-  </ul>
-  <p>Présentez-vous à l'accueil 15 minutes avant l'heure prévue.</p>
-  <p style="color:#64748b;font-size:12px">SGHL Medical — message automatique</p>
-</body></html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Confirmation de rendez-vous</title>
+</head>
+<body style="margin:0;padding:0;background:#efe3d1;font-family:'Segoe UI',Arial,sans-serif;color:#1c1917">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#efe3d1;padding:32px 16px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(28,25,23,.08)">
+        <tr>
+          <td style="background:linear-gradient(135deg,{{ couleur_primaire|default:'#0d5c52' }} 0%,#0a4a42 100%);padding:28px 32px;text-align:center">
+            {% if logo_src %}
+            <img src="{{ logo_src }}" alt="{{ nom_site }}" style="max-height:56px;max-width:180px;margin-bottom:12px"/>
+            {% endif %}
+            <p style="margin:0;color:#ffffff;font-size:20px;font-weight:700">{{ nom_site|default:"SGHI Medical" }}</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 32px 8px">
+            <h1 style="margin:0 0 12px;font-size:22px;color:#1c1917;text-align:center">Rendez-vous confirmé</h1>
+            <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#57534e;text-align:center">
+              Bonjour {{ patient.prenom }} {{ patient.nom }}, votre rendez-vous a bien été enregistré.
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 32px 24px">
+            <table role="presentation" width="100%" style="background:#f8f4ef;border:1px solid #e7e0d6;border-radius:12px">
+              <tr>
+                <td style="padding:20px;font-size:14px;color:#44403c;line-height:1.7">
+                  <p style="margin:0 0 8px"><strong>Médecin :</strong> Dr {{ medecin.user.last_name }} {{ medecin.user.first_name }} ({{ medecin.specialite }})</p>
+                  <p style="margin:0 0 8px"><strong>Date :</strong> {{ rdv.date_heure|date:"d/m/Y à H:i" }}</p>
+                  <p style="margin:0"><strong>Motif :</strong> {{ rdv.motif|default:"Consultation" }}</p>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:16px 0 0;font-size:13px;color:#57534e;text-align:center">Présentez-vous à l'accueil 15 minutes avant l'heure prévue.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#f4efea;padding:16px 32px;text-align:center;font-size:11px;color:#78716c">
+            Message automatique — {{ nom_site|default:"SGHI Medical" }}
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

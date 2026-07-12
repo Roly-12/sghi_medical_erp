@@ -43,7 +43,7 @@
         </td>
         <td class="text-muted text-sm">{{ p.created_at|date:"d/m/Y" }}</td>
         <td class="no-print">
-          <form method="post" onsubmit="return confirm('Supprimer ce dossier ?')">{% csrf_token %}
+          <form method="post" data-confirm-title="Supprimer ce patient ?">{% csrf_token %}
             <input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ p.id }}"/>
             <button class="text-error text-xs">Supprimer</button>
           </form>

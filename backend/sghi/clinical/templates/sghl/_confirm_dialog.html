@@ -1,0 +1,159 @@
+<div id="sghi-confirm-modal" class="hidden fixed inset-0 z-[200] items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="sghi-confirm-title">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden sghi-confirm-panel">
+    <div class="px-6 pt-6 pb-4">
+      <div class="flex items-center gap-3 mb-3">
+        <div id="sghi-confirm-icon-wrap" class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-red-100 text-red-600">
+          <span class="material-symbols-outlined text-xl">warning</span>
+        </div>
+        <h3 id="sghi-confirm-title" class="text-lg font-bold text-slate-900">Confirmation</h3>
+      </div>
+      <p id="sghi-confirm-message" class="text-sm text-slate-600 leading-relaxed pl-14">Êtes-vous sûr ?</p>
+    </div>
+    <div class="flex gap-2 justify-end px-6 py-4 bg-slate-50 border-t border-slate-100">
+      <button type="button" id="sghi-confirm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition">Annuler</button>
+      <button type="button" id="sghi-confirm-ok" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  @keyframes sghi-confirm-in {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .sghi-confirm-panel { animation: sghi-confirm-in 0.2s ease-out; }
+</style>
+
+<script>
+(function () {
+  const modal = document.getElementById('sghi-confirm-modal');
+  if (!modal || window.__sghiConfirmInit) return;
+  window.__sghiConfirmInit = true;
+
+  const titleEl = document.getElementById('sghi-confirm-title');
+  const messageEl = document.getElementById('sghi-confirm-message');
+  const confirmBtn = document.getElementById('sghi-confirm-ok');
+  const cancelBtn = document.getElementById('sghi-confirm-cancel');
+  const iconWrap = document.getElementById('sghi-confirm-icon-wrap');
+  let pendingForm = null;
+
+  const ACTION_DEFAULTS = {
+    delete: {
+      title: 'Confirmer la suppression ?',
+      message: 'Cette action est irréversible.',
+      confirmLabel: 'Supprimer',
+      variant: 'danger',
+    },
+    delete_batiment: {
+      title: 'Supprimer ce bâtiment ?',
+      message: 'Le bâtiment et tout son contenu seront supprimés. Cette action est irréversible.',
+      confirmLabel: 'Supprimer',
+      variant: 'danger',
+    },
+    garde_delete: {
+      title: 'Supprimer cette garde ?',
+      message: 'Cette action est irréversible.',
+      confirmLabel: 'Supprimer',
+      variant: 'danger',
+    },
+    annuler: {
+      title: 'Annuler ce rendez-vous ?',
+      message: 'Le patient sera notifié par email.',
+      confirmLabel: 'Oui, annuler',
+      variant: 'danger',
+    },
+    sortie: {
+      title: 'Confirmer la sortie du patient ?',
+      message: 'Le lit sera libéré automatiquement.',
+      confirmLabel: 'Confirmer',
+      variant: 'default',
+    },
+  };
+
+  function getAction(form) {
+    return form.querySelector('input[name="action"]')?.value || '';
+  }
+
+  function getOptions(form) {
+    const action = getAction(form);
+    const defaults = ACTION_DEFAULTS[action] || {
+      title: 'Confirmation',
+      message: 'Êtes-vous sûr ?',
+      confirmLabel: 'Confirmer',
+      variant: 'default',
+    };
+    return {
+      title: form.dataset.confirmTitle || defaults.title,
+      message: form.dataset.confirmMessage || defaults.message,
+      confirmLabel: form.dataset.confirmLabel || defaults.confirmLabel,
+      cancelLabel: form.dataset.cancelLabel || 'Annuler',
+      variant: form.dataset.confirmVariant || defaults.variant || 'default',
+    };
+  }
+
+  function needsConfirm(form) {
+    if (form.classList.contains('sghi-confirm-skip')) return false;
+    if (form.classList.contains('sghi-confirm-form')) return true;
+    const action = getAction(form);
+    return Boolean(action && ACTION_DEFAULTS[action]);
+  }
+
+  function openModal(opts) {
+    titleEl.textContent = opts.title;
+    messageEl.textContent = opts.message;
+    confirmBtn.textContent = opts.confirmLabel;
+    cancelBtn.textContent = opts.cancelLabel;
+    if (opts.variant === 'danger') {
+      iconWrap.className = 'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-red-100 text-red-600';
+      confirmBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition';
+    } else {
+      iconWrap.className = 'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-teal-100 text-teal-700';
+      confirmBtn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-primary hover:opacity-90 transition';
+    }
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.style.overflow = '';
+    pendingForm = null;
+  }
+
+  cancelBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) {
+    if (e.target === modal) closeModal();
+  });
+  confirmBtn.addEventListener('click', function () {
+    if (!pendingForm) return;
+    const form = pendingForm;
+    closeModal();
+    form.dataset.sghiConfirmed = '1';
+    if (typeof form.requestSubmit === 'function') {
+      form.requestSubmit();
+    } else {
+      form.submit();
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal.classList.contains('flex')) closeModal();
+  });
+
+  document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.dataset.sghiConfirmed === '1') {
+      delete form.dataset.sghiConfirmed;
+      return;
+    }
+    if (!needsConfirm(form)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pendingForm = form;
+    openModal(getOptions(form));
+  }, true);
+})();
+</script>

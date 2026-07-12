@@ -7,9 +7,22 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR.parent / '.env')
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-key-change-in-production')
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('1', 'true', 'yes')
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,*').split(',')
+# 🔐 SÉCURITÉ: SECRET_KEY doit être définie en production
+_secret_key = os.getenv('SECRET_KEY')
+if not _secret_key:
+    if os.getenv('DEBUG', 'True').lower() in ('1', 'true', 'yes'):
+        # Dev only - auto-generate
+        _secret_key = 'dev-insecure-change-in-production-' + os.urandom(32).hex()[:32]
+    else:
+        raise ValueError('SECRET_KEY doit être défini en production via .env')
+SECRET_KEY = _secret_key
+
+# 🔐 DEBUG doit être False en production
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('1', 'true', 'yes')
+
+# 🔐 ALLOWED_HOSTS stricte en production
+_default_hosts = 'localhost,127.0.0.1' if DEBUG else 'example.com'
+ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', _default_hosts).split(',')]
 
 INSTALLED_APPS = [
     'django.contrib.auth',
@@ -27,6 +40,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -60,7 +74,18 @@ TEMPLATES = [
 WSGI_APPLICATION = 'sghi.wsgi.application'
 
 DB_ENGINE = os.getenv('DB_ENGINE', 'postgresql')
-if DB_ENGINE == 'sqlite':
+_database_url = os.getenv('DATABASE_URL', '').strip()
+if _database_url:
+    import dj_database_url
+
+    DATABASES = {
+        'default': dj_database_url.parse(
+            _database_url,
+            conn_max_age=600,
+            ssl_require=not DEBUG,
+        )
+    }
+elif DB_ENGINE == 'sqlite':
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
@@ -91,17 +116,56 @@ TIME_ZONE = 'Africa/Brazzaville'
 USE_I18N = True
 USE_TZ = True
 
+# 🔐 Sécurité HTTP headers
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    CSRF_COOKIE_HTTPONLY = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-CORS_ALLOW_ALL_ORIGINS = DEBUG
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://localhost:8080',
-    'http://127.0.0.1:8080',
-]
-# Flutter Web (Chrome) utilise des ports dynamiques — en DEBUG tout est autorisé ci-dessus
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
+MOBILE_URL = os.getenv('MOBILE_URL', '').rstrip('/')
+PUBLIC_BASE_URL = os.getenv('PUBLIC_BASE_URL', 'http://127.0.0.1:8000').rstrip('/')
+_render_url = os.getenv('RENDER_EXTERNAL_URL', '').rstrip('/')
+if _render_url and PUBLIC_BASE_URL in ('http://127.0.0.1:8000', ''):
+    PUBLIC_BASE_URL = _render_url
+
+CORS_ALLOW_ALL_ORIGINS = False  # 🔐 TOUJOURS False en production
+if DEBUG:
+    CORS_ALLOWED_ORIGINS = [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:8080',
+        'http://127.0.0.1:8080',
+    ]
+    # Flutter web (port aléatoire) + autres outils locaux
+    CORS_ALLOWED_ORIGIN_REGEXES = [
+        r'^http://localhost:\d+$',
+        r'^http://127\.0\.0\.1:\d+$',
+    ]
+else:
+    # Production: lister explicitement les origines autorisées
+    _cors = os.getenv('CORS_ALLOWED_ORIGINS', '').strip()
+    CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors.split(',') if o.strip()] if _cors else []
+    _mobile_url = MOBILE_URL
+    for _origin in (FRONTEND_URL, _mobile_url):
+        if _origin and _origin not in CORS_ALLOWED_ORIGINS:
+            CORS_ALLOWED_ORIGINS.append(_origin)
 CORS_ALLOW_CREDENTIALS = True
 
 MEDIA_URL = '/media/'
@@ -130,15 +194,56 @@ LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
 LOGOUT_REDIRECT_URL = '/login/'
 
-FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
-PUBLIC_BASE_URL = os.getenv('PUBLIC_BASE_URL', 'http://127.0.0.1:8000').rstrip('/')
+# 🔐 Logging pour audit et debugging
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+        'file': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': BASE_DIR / 'logs' / 'django.log',
+            'maxBytes': 10485760,  # 10MB
+            'backupCount': 5,
+            'formatter': 'verbose',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console', 'file'] if not DEBUG else ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'sghi': {
+            'handlers': ['console', 'file'] if not DEBUG else ['console'],
+            'level': 'DEBUG' if DEBUG else 'INFO',
+            'propagate': False,
+        },
+    },
+}
+# Créer le répertoire logs s'il n'existe pas
+(BASE_DIR / 'logs').mkdir(exist_ok=True)
 
-_redis_url = os.getenv('REDIS_URL', '')
+_redis_url = os.getenv('REDIS_URL', '').strip()
 if _redis_url:
     CACHES = {
         'default': {
-            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'BACKEND': 'django_redis.cache.RedisCache',
             'LOCATION': _redis_url,
+            'OPTIONS': {
+                'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+                'CONNECTION_POOL_KWARGS': {'max_connections': 50},
+            },
+            'KEY_PREFIX': 'sghi',
         }
     }
 else:
@@ -149,6 +254,12 @@ else:
     }
 
 DASHBOARD_CACHE_SECONDS = int(os.getenv('DASHBOARD_CACHE_SECONDS', '60'))
+
+# Anti brute-force (voir sghi.brute_force_protection)
+BRUTE_FORCE_LOGIN_MAX_FAILURES = int(os.getenv('BRUTE_FORCE_LOGIN_MAX_FAILURES', '5'))
+BRUTE_FORCE_LOGIN_LOCKOUT = int(os.getenv('BRUTE_FORCE_LOGIN_LOCKOUT', '1800'))
+BRUTE_FORCE_MFA_MAX_FAILURES = int(os.getenv('BRUTE_FORCE_MFA_MAX_FAILURES', '5'))
+BRUTE_FORCE_MFA_LOCKOUT = int(os.getenv('BRUTE_FORCE_MFA_LOCKOUT', '900'))
 
 if _redis_url:
     CELERY_BROKER_URL = _redis_url
@@ -167,10 +278,12 @@ if _redis_url:
 CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = 'Lax'
 
-CSRF_TRUSTED_ORIGINS = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-]
+_default_csrf_origins = os.getenv('CSRF_TRUSTED_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').strip()
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in _default_csrf_origins.split(',') if origin.strip()]
+for _origin in (FRONTEND_URL, MOBILE_URL, PUBLIC_BASE_URL, _render_url):
+    if _origin:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(CSRF_TRUSTED_ORIGINS))
 
 JWT_ACCESS_HOURS = int(os.getenv('JWT_ACCESS_HOURS', '1'))
 JWT_REFRESH_DAYS = int(os.getenv('JWT_REFRESH_DAYS', '7'))
@@ -217,7 +330,7 @@ FILE_ENCRYPTION_AT_REST = os.getenv('FILE_ENCRYPTION_AT_REST', 'true').lower() i
 CLAMAV_HOST = os.getenv('CLAMAV_HOST', '')
 
 # ========== JWT SECURITY ==========
-JWT_SECRET = 'sghi-jwt-secret-key-2026-change-this-in-production'
+JWT_SECRET = os.getenv('JWT_SECRET', SECRET_KEY)
 JWT_ALGORITHM = 'HS256'
 JWT_ACCESS_TOKEN_LIFETIME = 3600  # 1 heure
 JWT_REFRESH_TOKEN_LIFETIME = 86400 * 7  # 7 jours

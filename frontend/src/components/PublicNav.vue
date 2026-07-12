@@ -1,5 +1,5 @@
 <template>
-  <header class="sticky top-0 z-50 border-b border-sghi-border/80 bg-white/90 backdrop-blur-md">
+  <header class="sticky top-0 z-50 sghi-header-bar">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <router-link to="/accueil" class="flex items-center gap-3 shrink-0 group">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sghi-teal to-[#0a4a42] flex items-center justify-center shadow-sm group-hover:shadow-md transition">
@@ -17,7 +17,7 @@
           :key="link.to"
           :to="link.to"
           class="px-3 py-2 rounded-lg text-sm font-medium text-sghi-muted hover:text-sghi-teal hover:bg-sghi-teal-soft transition"
-          active-class="!text-sghi-teal !bg-sghi-teal-soft"
+          active-class="sghi-nav-link-active"
         >
           {{ link.label }}
         </router-link>
@@ -43,7 +43,7 @@
       </div>
     </div>
 
-    <div v-if="menuOpen" class="md:hidden border-t border-sghi-border bg-white px-4 py-3 space-y-1">
+    <div v-if="menuOpen" class="md:hidden border-t border-sghi-border bg-sghi-white px-4 py-3 space-y-1">
       <router-link
         v-for="link in navLinks"
         :key="link.to"

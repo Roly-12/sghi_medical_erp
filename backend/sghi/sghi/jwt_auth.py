@@ -32,7 +32,7 @@ def create_refresh_token(user_id):
 
 
 def decode_token(token: str) -> dict:
-    return jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
+    return jwt.decode(token, settings.JWT_SECRET, algorithms=['HS256'])
 
 
 def rotate_refresh_token(refresh_token: str) -> tuple[str, str] | None:

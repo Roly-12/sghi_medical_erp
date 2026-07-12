@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../widgets/password_field.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -54,7 +55,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextField(controller: _prenom, decoration: const InputDecoration(labelText: 'Prénom')),
             TextField(controller: _tel, decoration: const InputDecoration(labelText: 'Téléphone')),
             TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email (unique)')),
-            TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(labelText: 'Mot de passe')),
+            PasswordField(controller: _pass, labelText: 'Mot de passe'),
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,

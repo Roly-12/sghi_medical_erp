@@ -1,106 +1,118 @@
 <template>
   <div class="grid gap-6 md:grid-cols-2">
-    <!-- Graphique circulaire -->
     <div class="sghi-card p-4">
-      <h3 class="font-semibold mb-3 text-sm">📊 Répartition par catégorie</h3>
-      <div class="h-48">
+      <h3 class="font-semibold mb-3 text-sm text-sghi-ink">Répartition</h3>
+      <div v-if="hasPieData" class="h-48">
         <canvas :id="'pie-' + role"></canvas>
       </div>
+      <p v-else class="h-48 flex items-center justify-center text-sm text-sghi-muted">Aucune donnée pour le moment</p>
     </div>
-    
-    <!-- Graphique barres -->
+
     <div class="sghi-card p-4">
-      <h3 class="font-semibold mb-3 text-sm">📈 Évolution mensuelle</h3>
-      <div class="h-48">
+      <h3 class="font-semibold mb-3 text-sm text-sghi-ink">Activité ce mois</h3>
+      <div v-if="hasBarData" class="h-48">
         <canvas :id="'bar-' + role"></canvas>
       </div>
+      <p v-else class="h-48 flex items-center justify-center text-sm text-sghi-muted">Aucune activité ce mois</p>
     </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted, nextTick, ref } from 'vue'
+import { onMounted, nextTick, ref, computed } from 'vue'
 import Chart from 'chart.js/auto'
 
 const props = defineProps({
   role: String,
-  stats: Object
+  stats: { type: Object, default: () => ({}) },
 })
 
 const charts = ref({})
 
-onMounted(() => {
-  nextTick(() => {
-    try {
-      // Graphique circulaire
-      const pieCanvas = document.getElementById('pie-' + props.role)
-      if (pieCanvas) {
-        if (charts.value.pie) charts.value.pie.destroy()
-        
-        const data = [
-          props.stats?.consultations || props.stats?.produits || props.stats?.patients || 10,
-          props.stats?.rdv || props.stats?.commandes || props.stats?.alertes || 8,
-          props.stats?.prescriptions || props.stats?.critiques || props.stats?.factures || 5
-        ]
-        
-        charts.value.pie = new Chart(pieCanvas, {
-          type: 'doughnut',
-          data: {
-            labels: ['Consultations', 'Rendez-vous', 'Prescriptions'],
-            datasets: [{
-              data: data,
-              backgroundColor: ['#0d5c52', '#14a892', '#7a9e8e']
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { 
-              legend: { 
-                position: 'bottom', 
-                labels: { boxWidth: 10, font: { size: 9 } } 
-              } 
-            }
-          }
-        })
-      }
-      
-      // Graphique barres
-      const barCanvas = document.getElementById('bar-' + props.role)
-      if (barCanvas) {
-        if (charts.value.bar) charts.value.bar.destroy()
-        
-        const mois = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin']
-        const hasConsultations = props.stats?.consultations || props.stats?.nb_consultations_total
-        const data = hasConsultations ? 
-          [5, 8, 6, 12, 10, 15] : 
-          [3, 5, 4, 7, 6, 9]
-        
-        charts.value.bar = new Chart(barCanvas, {
-          type: 'bar',
-          data: {
-            labels: mois,
-            datasets: [{
-              label: 'Activité',
-              data: data,
-              backgroundColor: '#0d5c52',
-              borderRadius: 4,
-              maxBarThickness: 25
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              y: { beginAtZero: true }
-            }
-          }
-        })
-      }
-    } catch (e) {
-      console.error('Erreur création graphiques RoleStatsCharts:', e)
+const pieSeries = computed(() => {
+  const s = props.stats || {}
+  if (props.role === 'LABORANTIN' || props.role === 'BIOLOGISTE') {
+    return {
+      labels: ['En attente', 'En cours', 'Terminés'],
+      data: [
+        s.en_attente ?? s.pending_samples ?? 0,
+        s.en_cours ?? s.in_progress ?? 0,
+        s.termines ?? s.completed ?? 0,
+      ],
     }
-  })
+  }
+  return {
+    labels: ['Consultations', 'Rendez-vous', 'Prescriptions / Examens'],
+    data: [
+      s.nb_consultations_total ?? s.nb_consultations ?? s.consultations ?? 0,
+      s.nb_rdv_total ?? s.nb_rdv ?? s.rdv ?? 0,
+      s.nb_prescriptions_total ?? s.nb_prescriptions ?? s.nb_examens_total ?? s.nb_examens ?? 0,
+    ],
+  }
+})
+
+const barSeries = computed(() => {
+  const s = props.stats || {}
+  return {
+    labels: ['Consultations', 'Rendez-vous', 'Examens'],
+    data: [
+      s.nb_consultations_ce_mois ?? 0,
+      s.nb_rdv_ce_mois ?? 0,
+      s.nb_examens_ce_mois ?? s.nb_prescriptions_ce_mois ?? 0,
+    ],
+  }
+})
+
+const hasPieData = computed(() => pieSeries.value.data.some((v) => v > 0))
+const hasBarData = computed(() => barSeries.value.data.some((v) => v > 0))
+
+const renderCharts = () => {
+  const pieCanvas = document.getElementById('pie-' + props.role)
+  if (pieCanvas && hasPieData.value) {
+    if (charts.value.pie) charts.value.pie.destroy()
+    charts.value.pie = new Chart(pieCanvas, {
+      type: 'doughnut',
+      data: {
+        labels: pieSeries.value.labels,
+        datasets: [{
+          data: pieSeries.value.data,
+          backgroundColor: ['#0d5c52', '#14a892', '#78716c'],
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 9 } } } },
+      },
+    })
+  }
+
+  const barCanvas = document.getElementById('bar-' + props.role)
+  if (barCanvas && hasBarData.value) {
+    if (charts.value.bar) charts.value.bar.destroy()
+    charts.value.bar = new Chart(barCanvas, {
+      type: 'bar',
+      data: {
+        labels: barSeries.value.labels,
+        datasets: [{
+          label: 'Ce mois',
+          data: barSeries.value.data,
+          backgroundColor: '#0d5c52',
+          borderRadius: 4,
+          maxBarThickness: 25,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+      },
+    })
+  }
+}
+
+onMounted(() => {
+  nextTick(renderCharts)
 })
 </script>

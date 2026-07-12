@@ -1,8 +1,8 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern bg-sghi-cream">
+  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern sghi-app-shell">
     <div class="sghi-card w-full max-w-md p-8 md:p-10">
       <div class="text-center mb-8">
-        <SiteLogo size="xl" variant="light" class="mx-auto mb-4" />
+        <SiteLogo size="xl" class="mx-auto mb-4" />
         <h1 class="font-display text-2xl font-bold text-sghi-ink">Nouveau mot de passe</h1>
       </div>
 
@@ -18,11 +18,11 @@
       <form v-if="token && !success" @submit.prevent="submit" class="space-y-4">
         <div>
           <label class="block text-sm font-medium mb-1.5">Nouveau mot de passe</label>
-          <input v-model="password" type="password" class="sghi-input" minlength="6" required />
+          <PasswordInput v-model="password" minlength="6" required />
         </div>
         <div>
           <label class="block text-sm font-medium mb-1.5">Confirmer</label>
-          <input v-model="confirm" type="password" class="sghi-input" minlength="6" required />
+          <PasswordInput v-model="confirm" minlength="6" required />
         </div>
         <button type="submit" :disabled="loading" class="sghi-btn-primary w-full !py-3">
           {{ loading ? 'Enregistrement...' : 'Enregistrer' }}
@@ -37,6 +37,7 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { resetPassword } from '../api'
 import SiteLogo from '../components/SiteLogo.vue'
+import PasswordInput from '../components/PasswordInput.vue'
 
 const route = useRoute()
 const token = computed(() => route.query.token?.toString() || '')

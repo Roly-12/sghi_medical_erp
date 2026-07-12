@@ -1,20 +1,49 @@
 """API pour le dashboard du laborantin (Laboratory Technician)"""
 
-from ninja import Router
+from ninja import Router, Schema
 from typing import List, Optional
 from django.shortcuts import get_object_or_404
-from django.db.models import Count, Q
 from django.db import transaction
 from datetime import datetime, timedelta
-from .models import Patient
-from laboratory.models import Examen
+from django.utils import timezone
+from django.utils import timezone
+from django.db.models import Q
+from laboratory.models import Examen, ResultatExamen
 from sghi.api_auth import require_roles, get_request_user
 
 router = Router()
 
-# ========== SCHEMAS ==========
-from ninja import Schema
 
+def _exam_type_name(exam) -> str:
+    te = getattr(exam, 'type_examen', None)
+    return te.nom if te else ''
+
+
+def _sample_status_ui(statut: str) -> str:
+    if statut == 'PRESCRIT':
+        return 'DEMANDE'
+    if statut in ('VALIDE', 'PUBLIE'):
+        return 'TERMINE'
+    return statut
+
+
+def _resultat_text(exam) -> str:
+    res = getattr(exam, 'resultat', None)
+    if res is None:
+        return 'En attente'
+    return getattr(res, 'resultat', None) or 'En attente'
+
+
+STATUS_QUERY_MAP = {
+    'DEMANDE': ['DEMANDE', 'PRESCRIT'],
+    'EN_COURS': ['EN_COURS'],
+    'AFFECTE': ['AFFECTE'],
+    'ANALYSE': ['ANALYSE'],
+    'TERMINE': ['TERMINE', 'VALIDE', 'PUBLIE'],
+}
+
+
+# ========== SCHEMAS ==========
 
 class LaborantinKPIsOut(Schema):
     total_orders: int
@@ -66,9 +95,18 @@ class TechnicianWorkloadOut(Schema):
     workload_percentage: float
 
 
+class AssignSampleIn(Schema):
+    technician_id: int
+
+
+class ValidateSampleIn(Schema):
+    resultat: str = ''
+    valeurs: dict = {}
+
+
 # ========== ENDPOINTS ==========
 
-@router.get("/laborantin/dashboard/kpis", response=LaborantinKPIsOut)
+@router.get("/dashboard/kpis", response=LaborantinKPIsOut)
 def get_laborantin_kpis(request):
     """Récupérer les KPIs du dashboard laborantin"""
     _, st, body = require_roles(
@@ -77,7 +115,7 @@ def get_laborantin_kpis(request):
     if st:
         return st, body
 
-    now = datetime.now()
+    now = timezone.now()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
     # Total orders today
@@ -151,7 +189,7 @@ def get_laborantin_kpis(request):
     }
 
 
-@router.get("/laborantin/dashboard/urgent-validations", response=List[UrgentValidationOut])
+@router.get("/dashboard/urgent-validations", response=List[UrgentValidationOut])
 def get_urgent_validations(request):
     """Récupérer les validations urgentes"""
     _, st, body = require_roles(
@@ -160,13 +198,14 @@ def get_urgent_validations(request):
     if st:
         return st, body
 
-    now = datetime.now()
+    now = timezone.now()
     urgent_exams = (
         Examen.objects.filter(
-            Q(statut__in=["URGENT", "STAT", "DEMANDE"]),
+            Q(statut__in=["URGENT", "STAT", "DEMANDE", "PRESCRIT"]),
             date_prescription__gte=now - timedelta(hours=24),
         )
-        .select_related("patient")
+        .select_related("patient", "type_examen")
+        .prefetch_related("resultat")
         .order_by("date_prescription")[:10]
     )
 
@@ -177,17 +216,17 @@ def get_urgent_validations(request):
             {
                 "patient_id": exam.patient.id,
                 "patient_name": f"{exam.patient.nom} {exam.patient.prenom}",
-                "priority": "URGENT" if elapsed > 120 else "ROUTINE",
+                "priority": "URGENT" if elapsed > 120 or exam.urgent_priority > 0 else "ROUTINE",
                 "elapsed_time_minutes": int(elapsed),
-                "test_value": exam.resultat or "En attente",
-                "test_name": exam.type_examen,
+                "test_value": _resultat_text(exam),
+                "test_name": _exam_type_name(exam),
             }
         )
 
     return validations
 
 
-@router.get("/laborantin/dashboard/recent-orders", response=List[LaboratoryOrderOut])
+@router.get("/dashboard/recent-orders", response=List[LaboratoryOrderOut])
 def get_recent_orders(request, limit: int = 20):
     """Récupérer les ordres de laboratoire récents"""
     _, st, body = require_roles(
@@ -196,24 +235,28 @@ def get_recent_orders(request, limit: int = 20):
     if st:
         return st, body
 
-    exams = Examen.objects.select_related("patient").order_by("-date_prescription")[:limit]
+    now = timezone.now()
+    exams = Examen.objects.select_related("patient", "type_examen", "medecin__user").order_by("-date_prescription")[:limit]
 
     orders = []
     for exam in exams:
-        tat = 0
         if exam.date_resultat:
             tat = (exam.date_resultat - exam.date_prescription).total_seconds() / 60
         else:
-            tat = (datetime.now() - exam.date_prescription).total_seconds() / 60
+            tat = (now - exam.date_prescription).total_seconds() / 60
+
+        medecin_nom = ''
+        if exam.medecin_id and exam.medecin.user_id:
+            medecin_nom = f"Dr {exam.medecin.user.last_name}"
 
         orders.append(
             {
                 "order_id": exam.id,
                 "patient_name": f"{exam.patient.nom} {exam.patient.prenom}",
                 "department": "Laboratoire",
-                "assay": exam.type_examen,
-                "status": exam.statut,
-                "requested_by": "Médecin",
+                "assay": _exam_type_name(exam),
+                "status": _sample_status_ui(exam.statut),
+                "requested_by": medecin_nom or "Médecin",
                 "tat_minutes": int(tat),
             }
         )
@@ -221,7 +264,7 @@ def get_recent_orders(request, limit: int = 20):
     return orders
 
 
-@router.get("/laborantin/samples", response=List[SampleOut])
+@router.get("/samples", response=List[SampleOut])
 def get_samples(request, status: Optional[str] = None, priority: Optional[str] = None):
     """Récupérer la liste des échantillons"""
     _, st, body = require_roles(
@@ -230,12 +273,13 @@ def get_samples(request, status: Optional[str] = None, priority: Optional[str] =
     if st:
         return st, body
 
-    exams = Examen.objects.select_related("patient")
+    exams = Examen.objects.select_related("patient", "type_examen").order_by("-date_prescription")
 
     if status:
-        exams = exams.filter(statut=status)
-    if priority:
-        exams = exams.filter(statut=priority)
+        codes = STATUS_QUERY_MAP.get(status, [status])
+        exams = exams.filter(statut__in=codes)
+    if priority == 'URGENT':
+        exams = exams.filter(urgent_priority__gt=0)
 
     samples = []
     for exam in exams[:50]:
@@ -243,9 +287,9 @@ def get_samples(request, status: Optional[str] = None, priority: Optional[str] =
             {
                 "sample_id": exam.id,
                 "patient_name": f"{exam.patient.nom} {exam.patient.prenom}",
-                "test_type": exam.type_examen,
-                "priority": "URGENT" if exam.statut in ["URGENT", "STAT"] else "ROUTINE",
-                "status": exam.statut,
+                "test_type": _exam_type_name(exam),
+                "priority": "URGENT" if exam.urgent_priority > 0 or exam.statut in ["URGENT", "STAT"] else "ROUTINE",
+                "status": _sample_status_ui(exam.statut),
                 "collection_date": exam.date_prescription.isoformat(),
                 "accession_number": f"ACC{exam.id:06d}",
             }
@@ -254,7 +298,7 @@ def get_samples(request, status: Optional[str] = None, priority: Optional[str] =
     return samples
 
 
-@router.get("/laborantin/technician-workload", response=List[TechnicianWorkloadOut])
+@router.get("/technician-workload", response=List[TechnicianWorkloadOut])
 def get_technician_workload(request):
     """Récupérer la charge de travail des techniciens"""
     _, st, body = require_roles(
@@ -272,9 +316,9 @@ def get_technician_workload(request):
     return workload
 
 
-@router.post("/laborantin/samples/{sample_id}/assign")
+@router.post("/samples/{sample_id}/assign")
 @transaction.atomic
-def assign_sample(request, sample_id: int, technician_id: int):
+def assign_sample(request, sample_id: int, payload: AssignSampleIn):
     """Assigner un échantillon à un technicien"""
     _, st, body = require_roles(
         request, "LABORANTIN", "BIOLOGISTE", "ADMIN", "SUPER_ADMIN"
@@ -283,24 +327,32 @@ def assign_sample(request, sample_id: int, technician_id: int):
         return st, body
 
     exam = get_object_or_404(Examen, id=sample_id)
-    exam.statut = "EN_COURS"
-    exam.save()
+    exam.statut = "AFFECTE"
+    exam.date_affectation = timezone.now()
+    exam.laborantin_affecte_id = payload.technician_id
+    exam.save(update_fields=["statut", "date_affectation", "laborantin_affecte_id"])
 
     return {"success": True, "message": "Échantillon assigné avec succès", "sample_id": sample_id}
 
 
-@router.post("/laborantin/samples/{sample_id}/validate")
+@router.post("/samples/{sample_id}/validate")
 @transaction.atomic
-def validate_sample_result(request, sample_id: int, payload: dict):
+def validate_sample_result(request, sample_id: int, payload: ValidateSampleIn):
     """Valider le résultat d'un échantillon"""
     _, st, body = require_roles(request, "BIOLOGISTE", "ADMIN", "SUPER_ADMIN")
     if st:
         return st, body
 
     exam = get_object_or_404(Examen, id=sample_id)
-    exam.resultat = payload.get("resultat")
-    exam.statut = "TERMINE"
-    exam.date_resultat = datetime.now()
-    exam.save()
+    ResultatExamen.objects.update_or_create(
+        examen=exam,
+        defaults={
+            "resultat": payload.resultat,
+            "valeurs": payload.valeurs or {},
+        },
+    )
+    exam.statut = "VALIDE"
+    exam.date_resultat = timezone.now()
+    exam.save(update_fields=["statut", "date_resultat"])
 
     return {"success": True, "message": "Résultat validé avec succès", "sample_id": sample_id}

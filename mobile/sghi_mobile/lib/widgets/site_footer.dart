@@ -12,21 +12,21 @@ class SiteFooter extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-      decoration: const BoxDecoration(
-        color: SghiTheme.sand,
-        border: Border(top: BorderSide(color: SghiTheme.border)),
+      decoration: BoxDecoration(
+        color: SghiTheme.sandOf(context),
+        border: Border(top: BorderSide(color: SghiTheme.borderOf(context))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.nomSite, style: const TextStyle(fontWeight: FontWeight.bold, color: SghiTheme.ink)),
+          Text(s.nomSite, style: TextStyle(fontWeight: FontWeight.bold, color: SghiTheme.inkOf(context))),
           if (s.telephoneContact.isNotEmpty)
-            Text('Tél. ${s.telephoneContact}', style: const TextStyle(fontSize: 12, color: SghiTheme.inkMuted)),
+            Text('Tél. ${s.telephoneContact}', style: TextStyle(fontSize: 12, color: SghiTheme.inkMutedOf(context))),
           if (s.emailContact.isNotEmpty)
-            Text(s.emailContact, style: const TextStyle(fontSize: 12, color: SghiTheme.inkMuted)),
+            Text(s.emailContact, style: TextStyle(fontSize: 12, color: SghiTheme.inkMutedOf(context))),
           if (s.footerTexte.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(s.footerTexte, style: const TextStyle(fontSize: 11, color: SghiTheme.inkMuted)),
+            Text(s.footerTexte, style: TextStyle(fontSize: 11, color: SghiTheme.inkMutedOf(context))),
           ],
         ],
       ),

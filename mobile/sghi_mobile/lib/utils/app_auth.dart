@@ -12,6 +12,7 @@ class AppAuth {
     if (role == 'BIOLOGISTE') return AppRoutes.laboratoireHub;
     if (role == 'COMPTABLE') return AppRoutes.comptabiliteHub;
     if (role == 'INFIRMIER') return AppRoutes.infirmerieHub;
+    if (role == 'ADMIN' || role == 'SUPER_ADMIN') return AppRoutes.dashboard;
     if (await AuthService.isAuthenticated()) return AppRoutes.monEspace;
     return AppRoutes.accueil;
   }

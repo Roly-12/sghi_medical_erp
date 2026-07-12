@@ -1,77 +1,89 @@
 <template>
   <div class="space-y-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="sghi-page-header">
       <div>
-        <h2 class="text-2xl font-semibold text-slate-900">Hospitalisations</h2>
+        <h2 class="sghi-title-responsive">Hospitalisations</h2>
         <p class="text-sm text-slate-500">Admissions et sorties patients</p>
       </div>
-      <button @click="showForm = !showForm" class="rounded-xl bg-indigo-600 px-4 py-2 text-white">
+      <button @click="showForm = !showForm" class="rounded-xl bg-indigo-600 px-4 py-2 text-white text-sm whitespace-nowrap">
         {{ showForm ? 'Fermer' : '+ Nouvelle admission' }}
       </button>
     </div>
 
-    <div v-if="showForm" class="rounded-2xl border bg-white p-6">
-      <form class="grid gap-3 md:grid-cols-2" @submit.prevent="submit">
-        <select v-model="form.patient_id" class="rounded-lg border px-3 py-2" required>
+    <div v-if="showForm" class="rounded-2xl border bg-white p-4 sm:p-6">
+      <form class="sghi-form-grid" @submit.prevent="submit">
+        <select v-model="form.patient_id" class="sghi-input" required>
           <option value="">Patient</option>
           <option v-for="p in patients" :key="p.id" :value="p.id">{{ p.nom }} {{ p.prenom }}</option>
         </select>
-        <select v-model="form.lit_id" class="rounded-lg border px-3 py-2" required>
+        <select v-model="form.lit_id" class="sghi-input" required>
           <option value="">Lit disponible</option>
           <option v-for="l in availableBeds" :key="l.id" :value="l.id">Lit {{ l.numero }} — {{ l.service }}</option>
         </select>
-        <select v-model="form.medecin_id" class="rounded-lg border px-3 py-2" required>
+        <select v-model="form.medecin_id" class="sghi-input" required>
           <option value="">Médecin référent</option>
           <option v-for="m in doctors" :key="m.id" :value="m.id">Dr {{ m.nom }} {{ m.prenom }}</option>
         </select>
-        <input v-model="form.motif" placeholder="Motif" class="rounded-lg border px-3 py-2" required />
-        <input v-model="form.date_sortie_prevue" type="date" placeholder="Sortie prévue" class="rounded-lg border px-3 py-2" />
-        <button type="submit" class="md:col-span-2 rounded-xl bg-green-600 py-2 text-white">Hospitaliser</button>
+        <input v-model="form.motif" placeholder="Motif" class="sghi-input" required />
+        <input v-model="form.date_sortie_prevue" type="date" class="sghi-input" />
+        <button type="submit" class="col-span-1 md:col-span-2 rounded-xl bg-green-600 py-2 text-white">Hospitaliser</button>
       </form>
     </div>
 
     <div class="overflow-hidden rounded-3xl border bg-white shadow-sm">
-      <table class="min-w-full text-left text-sm">
-        <thead class="bg-slate-50">
-          <tr>
-            <th class="px-6 py-4">Patient</th>
-            <th class="px-6 py-4">Lit</th>
-            <th class="px-6 py-4">Médecin</th>
-            <th class="px-6 py-4">Statut</th>
-            <th class="px-6 py-4">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="h in hospitalisations" :key="h.id" class="border-t">
-            <td class="px-6 py-4">{{ h.patient }}</td>
-            <td class="px-6 py-4">{{ h.lit }}</td>
-            <td class="px-6 py-4">{{ h.medecin }}</td>
-            <td class="px-6 py-4">{{ h.statut }}</td>
-            <td class="px-6 py-4">
-              <button v-if="h.statut === 'ACTIVE'" @click="discharge(h.id)" class="text-red-600 mr-2">Sortie</button>
-              <button v-if="h.statut === 'ACTIVE'" @click="openTransfer(h)" class="text-indigo-600 mr-2">Transfert</button>
-              <button v-if="h.statut === 'ACTIVE'" @click="autoFacture(h.id)" class="text-green-600">Facturer</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="sghi-table-wrap">
+        <table class="min-w-full text-left text-sm">
+          <thead class="bg-slate-50">
+            <tr>
+              <th class="px-3 sm:px-6 py-3 sm:py-4">Patient</th>
+              <th class="px-3 sm:px-6 py-3 sm:py-4 sghi-col-hide-sm">Lit</th>
+              <th class="px-3 sm:px-6 py-3 sm:py-4 sghi-col-hide-md">Médecin</th>
+              <th class="px-3 sm:px-6 py-3 sm:py-4">Statut</th>
+              <th class="px-3 sm:px-6 py-3 sm:py-4">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="!hospitalisations.length">
+              <td colspan="5" class="p-8 text-center text-gray-400">Aucune hospitalisation</td>
+            </tr>
+            <tr v-for="h in hospitalisations" :key="h.id" class="border-t hover:bg-slate-50">
+              <td class="px-3 sm:px-6 py-3 sm:py-4 sghi-cell-truncate">{{ h.patient }}</td>
+              <td class="px-3 sm:px-6 py-3 sm:py-4 sghi-col-hide-sm">{{ h.lit }}</td>
+              <td class="px-3 sm:px-6 py-3 sm:py-4 sghi-col-hide-md sghi-cell-truncate">{{ h.medecin }}</td>
+              <td class="px-3 sm:px-6 py-3 sm:py-4">
+                <span :class="h.statut === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'"
+                  class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+                  {{ h.statut }}
+                </span>
+              </td>
+              <td class="px-3 sm:px-6 py-3 sm:py-4">
+                <div class="flex flex-wrap gap-1.5">
+                  <button v-if="h.statut === 'ACTIVE'" @click="discharge(h.id)" class="text-xs text-red-600 hover:underline">Sortie</button>
+                  <button v-if="h.statut === 'ACTIVE'" @click="openTransfer(h)" class="text-xs text-indigo-600 hover:underline">Transfert</button>
+                  <button v-if="h.statut === 'ACTIVE'" @click="autoFacture(h.id)" class="text-xs text-green-600 hover:underline">Facturer</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div v-if="transferModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div class="bg-white rounded-xl p-6 w-full max-w-md space-y-3">
+      <div class="bg-white rounded-xl p-5 w-full max-w-md space-y-3">
         <h3 class="font-semibold">Transfert — {{ transferModal.patient }}</h3>
-        <select v-model="transferForm.lit_destination_id" class="w-full border rounded-lg px-3 py-2" required>
+        <select v-model="transferForm.lit_destination_id" class="sghi-input" required>
           <option value="">Lit destination</option>
           <option v-for="l in availableBeds" :key="l.id" :value="l.id">Lit {{ l.numero }}</option>
         </select>
-        <select v-model="transferForm.service_destination_id" class="w-full border rounded-lg px-3 py-2" required>
+        <select v-model="transferForm.service_destination_id" class="sghi-input" required>
           <option value="">Service destination</option>
           <option v-for="s in services" :key="s.id" :value="s.id">{{ s.nom }}</option>
         </select>
-        <input v-model="transferForm.motif" placeholder="Motif transfert" class="w-full border rounded-lg px-3 py-2" />
-        <div class="flex gap-2 justify-end">
-          <button @click="transferModal = null" class="px-4 py-2 border rounded-lg">Annuler</button>
-          <button @click="submitTransfer" class="px-4 py-2 bg-indigo-600 text-white rounded-lg">Transférer</button>
+        <input v-model="transferForm.motif" placeholder="Motif transfert" class="sghi-input" />
+        <div class="flex flex-wrap gap-2 justify-end">
+          <button @click="transferModal = null" class="px-4 py-2 border rounded-lg text-sm">Annuler</button>
+          <button @click="submitTransfer" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm">Transférer</button>
         </div>
       </div>
     </div>
@@ -92,12 +104,24 @@ const availableBeds = ref([])
 const doctors = ref([])
 const services = ref([])
 const showForm = ref(false)
+const page = ref(1)
+const totalPages = ref(1)
+const totalItems = ref(0)
 const transferModal = ref(null)
 const transferForm = ref({ lit_destination_id: '', service_destination_id: '', motif: 'Transfert interne' })
 const form = ref({ patient_id: '', lit_id: '', medecin_id: '', motif: 'Consultation', date_sortie_prevue: '' })
 
 const load = async () => {
-  hospitalisations.value = await getHospitalisations()
+  const data = await getHospitalisations(page.value)
+  hospitalisations.value = data?.items || []
+  totalPages.value = data?.pages || 1
+  totalItems.value = data?.total || 0
+}
+
+const goToPage = (p) => {
+  if (p < 1 || p > totalPages.value) return
+  page.value = p
+  load()
 }
 
 const loadFormData = async () => {

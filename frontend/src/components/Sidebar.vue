@@ -12,14 +12,14 @@
 
   <aside
     :class="[
-      'fixed left-0 z-40 flex flex-col bg-white dark:bg-slate-900 border-r border-sghi-border dark:border-gray-700 transition-transform duration-300 overflow-hidden',
-      variant === 'patient' ? 'top-0 h-screen w-72' : 'top-16 h-[calc(100vh-4rem)] w-64 lg:w-72',
+      'fixed left-0 z-40 flex flex-col bg-sghi-white border-r border-sghi-border transition-transform duration-300 overflow-hidden max-w-[85vw]',
+      variant === 'patient' ? 'top-0 h-screen w-72 sm:w-80' : 'top-16 h-[calc(100vh-4rem)] w-64 sm:w-72 lg:w-72',
       isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
     ]"
   >
-    <div v-if="variant === 'patient'" class="shrink-0 p-5 border-b border-sghi-border dark:border-gray-700 bg-linear-to-br from-sghi-teal to-[#0a4a42] text-white">
+    <div v-if="variant === 'patient'" class="shrink-0 p-5 border-b border-sghi-border bg-linear-to-br from-sghi-teal to-[#0a4a42] text-white">
       <router-link to="/accueil" class="flex items-center gap-4 group" @click="closeSidebar">
-        <SiteLogo size="lg" />
+        <SiteLogo size="lg" variant="on-dark" />
         <div class="min-w-0 flex-1">
           <p class="font-display font-bold text-sm leading-tight truncate">{{ siteName }}</p>
           <p class="text-[10px] uppercase tracking-widest text-white/70 font-semibold">CHU · Brazzaville</p>
@@ -30,7 +30,7 @@
 
     <nav class="flex-1 overflow-y-auto p-4 space-y-6">
       <div>
-        <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-sghi-sage dark:text-gray-400">
+        <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-sghi-sage">
           {{ sectionLabel }}
         </p>
         <div class="space-y-0.5">
@@ -38,8 +38,8 @@
             v-for="item in menuItems"
             :key="item.to"
             :to="item.to"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sghi-muted dark:text-gray-400 hover:bg-sghi-teal-soft dark:hover:bg-slate-800 hover:text-sghi-teal dark:hover:text-white transition"
-            active-class="!bg-sghi-teal-soft dark:!bg-slate-800 !text-sghi-teal dark:!text-white font-semibold"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sghi-muted hover:bg-sghi-teal-soft hover:text-sghi-teal transition sghi-nav-link"
+            active-class="sghi-nav-link-active"
             @click="closeSidebar"
           >
             <span class="material-symbols-outlined text-[20px]">{{ item.icon }}</span>
@@ -49,7 +49,7 @@
       </div>
 
       <div v-if="secondaryItems.length">
-        <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-sghi-sage dark:text-gray-400">
+        <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-sghi-sage">
           {{ secondaryLabel }}
         </p>
         <div class="space-y-0.5">
@@ -57,8 +57,8 @@
             v-for="item in secondaryItems"
             :key="item.to"
             :to="item.to"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sghi-muted dark:text-gray-400 hover:bg-sghi-sand dark:hover:bg-slate-800 transition"
-            active-class="!bg-sghi-sand dark:!bg-slate-800 !text-sghi-ink dark:!text-white font-semibold"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sghi-muted hover:bg-sghi-sand transition sghi-nav-link"
+            active-class="sghi-nav-link-active"
             @click="closeSidebar"
           >
             <span class="material-symbols-outlined text-[20px]">{{ item.icon }}</span>
@@ -68,18 +68,18 @@
       </div>
     </nav>
 
-    <div class="shrink-0 px-4 py-3 border-t border-sghi-border dark:border-gray-700 space-y-0.5">
+    <div class="shrink-0 px-4 py-3 border-t border-sghi-border space-y-0.5">
       <div class="flex items-center justify-between px-3 py-2">
-        <span class="text-[10px] font-bold uppercase tracking-widest text-sghi-sage dark:text-gray-400">Affichage</span>
+        <span class="text-[10px] font-bold uppercase tracking-widest text-sghi-sage">Affichage</span>
         <ThemeToggle />
       </div>
-      <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-sghi-sage dark:text-gray-400">Informations</p>
+      <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-sghi-sage">Informations</p>
       <router-link
         v-for="item in footerNavItems"
         :key="item.to"
         :to="item.to"
-        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sghi-muted dark:text-gray-400 hover:bg-sghi-sand dark:hover:bg-slate-800 transition"
-        active-class="!bg-sghi-sand dark:!bg-slate-800 !text-sghi-ink dark:!text-white font-semibold"
+        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-sghi-muted hover:bg-sghi-sand transition sghi-nav-link"
+        active-class="sghi-nav-link-active"
         @click="closeSidebar"
       >
         <span class="material-symbols-outlined text-[20px]">{{ item.icon }}</span>
@@ -87,15 +87,15 @@
       </router-link>
     </div>
 
-    <div v-if="variant === 'patient'" class="shrink-0 p-4 border-t border-sghi-border dark:border-gray-700 bg-sghi-sand/40 dark:bg-slate-800/40 space-y-2">
+    <div v-if="variant === 'patient'" class="shrink-0 p-4 border-t border-sghi-border bg-sghi-sand/40 space-y-2">
       <template v-if="authenticated">
-        <div class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-sghi-border dark:border-gray-700">
-          <p class="text-sm font-semibold text-sghi-ink dark:text-white truncate">{{ displayName }}</p>
-          <p v-if="patientId" class="text-[10px] text-sghi-sage dark:text-gray-400 font-mono mt-0.5">{{ patientId }}</p>
+        <div class="px-3 py-2 rounded-xl bg-sghi-white border border-sghi-border">
+          <p class="text-sm font-semibold text-sghi-ink truncate">{{ displayName }}</p>
+          <p v-if="patientId" class="text-[10px] text-sghi-sage font-mono mt-0.5">{{ patientId }}</p>
         </div>
         <button
           type="button"
-          class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition"
+          class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 transition"
           @click="logout"
         >
           <span class="material-symbols-outlined text-[18px]">logout</span>
@@ -167,7 +167,7 @@ const FOOTER_NAV = [
 
 const PATIENT_CONNECTED_NAV = [
   { to: '/mon-espace', icon: 'dashboard', label: 'Mon espace' },
-  { to: '/accueil', icon: 'home', label: 'Accueil' },
+  { to: '/accueil', icon: 'home', label: 'Accueil CHU' },
   { to: '/medecins', icon: 'medical_services', label: 'Médecins' },
   { to: '/rendez-vous', icon: 'calendar_month', label: 'Rendez-vous' },
   { to: '/pharmacie-boutique', icon: 'medication', label: 'Pharmacie' },

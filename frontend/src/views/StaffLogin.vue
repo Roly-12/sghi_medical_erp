@@ -1,8 +1,8 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern bg-sghi-cream">
+  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern sghi-app-shell">
     <div class="sghi-card w-full max-w-md p-8 md:p-10">
       <div class="text-center mb-8">
-        <SiteLogo size="xl" variant="light" class="mx-auto mb-4" />
+        <SiteLogo size="xl" class="mx-auto mb-4" />
         <h1 class="font-display text-2xl font-bold text-sghi-ink">Connexion personnel</h1>
         <p class="text-sghi-muted text-sm mt-1">Staff CHU — vérification MFA par email</p>
       </div>
@@ -30,7 +30,7 @@
         </div>
         <div>
           <label class="block text-sm font-medium text-sghi-ink mb-1.5">Mot de passe</label>
-          <input v-model="password" type="password" class="sghi-input" placeholder="••••••••" required />
+          <PasswordInput v-model="password" placeholder="••••••••" required />
         </div>
         <button type="submit" :disabled="loading" class="sghi-btn-primary w-full !py-3">
           {{ loading ? 'Connexion...' : 'Se connecter' }}
@@ -51,7 +51,7 @@
     </div>
 
     <div v-if="credentialsPopup" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" @click.self="closePopup">
-      <div class="sghi-card max-w-md w-full p-6 space-y-4">
+      <div class="sghi-card max-w-md w-full p-4 sm:p-6 space-y-4">
         <h2 class="font-display text-xl font-bold text-sghi-ink">{{ credentialsPopup.title || 'Vos identifiants' }}</h2>
         <p class="text-sm text-sghi-muted">Conservez ces informations en lieu sûr.</p>
         <div class="rounded-xl bg-sghi-sand/60 p-4 space-y-2 font-mono text-sm">
@@ -73,6 +73,7 @@ import { getHomeRoute, persistUser } from '../utils/auth'
 import { getLoginRedirect } from '../utils/authGate'
 import SiteLogo from '../components/SiteLogo.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
+import PasswordInput from '../components/PasswordInput.vue'
 
 const router = useRouter()
 const route = useRoute()

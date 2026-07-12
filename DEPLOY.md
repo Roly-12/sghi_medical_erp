@@ -61,6 +61,11 @@ docker compose up -d --build
 | `CORS_ALLOWED_ORIGINS` | Origines autorisées (prod) |
 | `FERNET_KEY` | Chiffrement données sensibles |
 
+## Hébergement cloud
+
+Guide pas-à-pas **Render (API) + Vercel (Vue) + Netlify (Flutter web)** :
+→ [DEPLOY_RENDER_VERCEL_NETLIFY.md](DEPLOY_RENDER_VERCEL_NETLIFY.md)
+
 ## Production
 
 Avec `DEBUG=False`, le backend active automatiquement :
@@ -81,6 +86,13 @@ flutter run --dart-define=API_BASE_URL=http://VOTRE_IP_LAN:8000/api/v1
 ```
 
 Pour le scan QR facture depuis un téléphone, `PUBLIC_BASE_URL` doit être l'IP LAN accessible (ex. `http://192.168.1.10:8000`).
+
+## Sauvegardes, DRP et gouvernance
+
+- Sauvegarde PostgreSQL : `bash scripts/backup_postgres.sh`
+- Restauration PostgreSQL : `bash scripts/restore_postgres.sh /chemin/vers/backup.sql.gz`
+- DRP détaillé : [docs/DRP.md](docs/DRP.md)
+- Gouvernance des données : [docs/POLITIQUE_GOUVERNANCE_DONNEES.md](docs/POLITIQUE_GOUVERNANCE_DONNEES.md)
 
 ## Observabilité (ELK + Grafana)
 
@@ -109,5 +121,38 @@ Préfixe unique : **`/api/v1/`**. Les anciennes URLs `/api/...` redirigent vers 
 
 ```bash
 cd backend/sghi
-pytest clinical/tests.py clinical/tests_extended.py clinical/tests_auth_security.py clinical/tests_cdc_security.py billing/tests.py laboratory/tests.py -q
+pytest clinical/tests.py clinical/tests_extended.py clinical/tests_auth_security.py clinical/tests_cdc_security.py clinical/tests_mobile_api.py billing/tests.py laboratory/tests.py sghi/tests_api_smoke.py -q
+python audit_endpoints.py
+python pre_deploy_check.py   # Redis + audit + tests complets avant hébergement
 ```
+
+## Redis (obligatoire en production)
+
+**Docker :**
+```bash
+docker compose -f docker-compose.db.yml up -d redis
+```
+
+**Windows sans Docker :**
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-redis.ps1
+```
+
+Puis dans `backend/.env` :
+```
+REDIS_URL=redis://localhost:6379/0
+```
+
+Vérification : `redis-cli ping` → `PONG`
+
+## Premier déploiement — aucun compte livré
+
+L’application est hébergée **sans utilisateur pré-créé**.
+
+Après `migrate`, le **correcteur ouvre l’URL de l’application** : s’il n’y a aucun compte, il est redirigé vers **`/installation`** pour créer le super administrateur (formulaire web).
+
+Guide : [docs/PREMIER_DEMARRAGE_CORRECTEUR.md](docs/PREMIER_DEMARRAGE_CORRECTEUR.md)
+
+Alternative SSH : `python manage.py create_super_admin`
+
+> **Ne pas exécuter** `seed_demo_users` en production.

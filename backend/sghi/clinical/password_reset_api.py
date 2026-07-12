@@ -54,11 +54,12 @@ def forgot_password(request, payload: ForgotPasswordIn):
         link = f'{front}/reset-password?token={token}'
         if user.email:
             try:
+                from sghi.document_branding import email_branding_context
                 send_templated_email(
                     'Réinitialisation mot de passe — SGHI',
                     user.email,
                     'emails/password_reset.html',
-                    {'link': link, 'user': user},
+                    email_branding_context({'link': link, 'user': user}),
                 )
             except Exception:
                 if djsettings.DEBUG:
@@ -92,10 +93,15 @@ def reset_password_patient(request, payload: ResetPasswordIn):
     user.save()
     row.used = True
     row.save()
-    meta, _ = UserLoginMeta.objects.get_or_create(user=user)
-    meta.password_visible = pwd
-    meta.show_credentials_popup = False
-    meta.save()
+    # Mot de passe choisi par le patient lui-même : on n'a plus besoin de le
+    # lui ré-afficher (contrairement à un mot de passe généré par un admin),
+    # donc on ne le stocke pas en clair. On efface aussi toute trace d'un
+    # ancien mot de passe en clair (ex: créé par un admin avant ce reset).
+    meta = getattr(user, 'login_meta', None)
+    if meta:
+        meta.password_visible = ''
+        meta.show_credentials_popup = False
+        meta.save(update_fields=['password_visible', 'show_credentials_popup'])
     return {'success': True, 'message': 'Mot de passe mis à jour — vous pouvez vous connecter.'}
 
 
@@ -107,6 +113,9 @@ def ack_credentials_popup(request):
         return 401, {'success': False}
     meta = getattr(user, 'login_meta', None)
     if meta:
+        # L'utilisateur a vu son mot de passe : on l'efface de la base,
+        # on n'en a plus besoin (il ne doit pas rester en clair indéfiniment).
+        meta.password_visible = ''
         meta.show_credentials_popup = False
-        meta.save(update_fields=['show_credentials_popup'])
+        meta.save(update_fields=['password_visible', 'show_credentials_popup'])
     return {'success': True}

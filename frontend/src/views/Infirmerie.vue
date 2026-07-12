@@ -76,7 +76,7 @@ import VitalsChart from '../components/VitalsChart.vue'
 import {
   getPatients, saisirConstantes, creerPlanSoin,
   getConstantesPatient, getAlertesDosesOmises, getTendancesConstantes,
-  getActiveHospitalisations,
+  getActiveHospitalisations, formatApiError,
 } from '../api'
 import { notifySuccess, notifyError } from '../utils/notify'
 
@@ -116,19 +116,20 @@ const loadHistorique = async () => {
 
 const submitConstantes = async () => {
   try {
-    await saisirConstantes({
+    const payload = {
       patient_id: Number(constForm.value.patient_id),
-      tension_systolique: constForm.value.tension_systolique,
-      tension_diastolique: constForm.value.tension_diastolique,
-      frequence_cardiaque: constForm.value.frequence_cardiaque,
-      temperature: constForm.value.temperature,
-      spo2: constForm.value.spo2,
-      poids: constForm.value.poids,
-    })
+      tension_systolique: constForm.value.tension_systolique || null,
+      tension_diastolique: constForm.value.tension_diastolique || null,
+      frequence_cardiaque: constForm.value.frequence_cardiaque || null,
+      temperature: constForm.value.temperature || null,
+      spo2: constForm.value.spo2 || null,
+      poids: constForm.value.poids || null,
+    }
+    await saisirConstantes(payload)
     notifySuccess('Constantes enregistrées')
     if (selectedPatient.value === String(constForm.value.patient_id)) await loadHistorique()
   } catch (e) {
-    notifyError(e.error || 'Erreur constantes')
+    notifyError(formatApiError(e, 'Erreur constantes'))
   }
 }
 
@@ -143,7 +144,7 @@ const submitPlan = async () => {
     notifySuccess('Plan de soin créé')
     alertes.value = await getAlertesDosesOmises()
   } catch (e) {
-    notifyError(e.error || 'Erreur plan de soin')
+    notifyError(formatApiError(e, 'Erreur plan de soin'))
   }
 }
 

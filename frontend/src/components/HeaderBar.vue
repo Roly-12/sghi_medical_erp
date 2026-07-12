@@ -1,8 +1,8 @@
 <template>
-  <header class="fixed top-0 left-0 right-0 z-40 h-16 border-b border-sghi-border bg-white/95 backdrop-blur-md">
-    <div class="flex items-center justify-between px-4 md:px-6 h-full">
-      <div class="flex items-center gap-3 min-w-0">
-        <SiteLogo size="sm" variant="light" class="shrink-0 hidden sm:flex" />
+  <header class="fixed top-0 left-0 right-0 z-40 h-16 sghi-header-bar">
+    <div class="flex items-center justify-between gap-2 px-3 sm:px-4 md:px-6 h-full">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <SiteLogo size="sm" class="shrink-0 hidden sm:flex" />
         <div class="hidden sm:block min-w-0">
           <h1 class="font-display text-base font-bold text-sghi-ink leading-tight truncate">{{ siteSettings.nom_site || 'SGHI Medical' }}</h1>
           <p class="text-[10px] uppercase tracking-wider text-sghi-sage font-semibold">
@@ -20,12 +20,12 @@
         <span class="material-symbols-outlined">menu</span>
       </button>
 
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5 sm:gap-3">
         <!-- Thème -->
         <ThemeToggle />
 
-        <router-link v-if="!isPatientUser" to="/notifications" class="relative p-2 rounded-lg hover:bg-sghi-sand text-sghi-muted">
-          <span class="material-symbols-outlined">notifications</span>
+        <router-link :to="isPatientUser ? '/messages' : '/notifications'" class="relative p-2 rounded-lg hover:bg-sghi-sand text-sghi-muted shrink-0" :title="isPatientUser ? 'Messages' : 'Notifications'">
+          <span class="material-symbols-outlined">{{ isPatientUser ? 'mail' : 'notifications' }}</span>
           <span v-if="unreadCount > 0" class="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center">
             {{ unreadCount }}
           </span>
@@ -62,13 +62,14 @@ import { performLogout } from '../utils/auth'
 import SiteLogo from './SiteLogo.vue'
 import ThemeToggle from './ThemeToggle.vue'
 import { isPatient, isStaff, getDisplayName, getCurrentUser, getUserRole, getRoleLabel } from '../utils/auth'
+import { useEventStream } from '../composables/useEventStream'
+import { unreadMessagesCount, incrementUnreadMessages } from '../composables/unreadMessages'
 
 const router = useRouter()
 const siteSettings = inject('siteSettings', ref({ nom_site: 'SGHI Medical', logo_url: null }))
 const isPatientUser = computed(() => isPatient() && !isStaff())
 const displayName = computed(() => getDisplayName())
 const roleLabel = computed(() => getRoleLabel(getUserRole()) || (isPatientUser.value ? 'Espace patient' : 'Personnel hospitalier'))
-const unreadCount = ref(0)
 const userPhoto = ref(null)
 const currentDateTime = ref('')
 let interval = null
@@ -98,6 +99,21 @@ const loadUserPhoto = async () => {
     userPhoto.value = null
   }
 }
+
+// Badge temps réel (SSE) : pour le staff, nombre d'alertes opérationnelles actives ;
+// pour un patient, nombre de messages non lus reçus de son médecin (état partagé,
+// remis à zéro par la vue messagerie une fois les messages effectivement consultés).
+const staffNotifCount = ref(0)
+const unreadCount = computed(() => isPatientUser.value ? unreadMessagesCount.value : staffNotifCount.value)
+
+useEventStream({
+  onNotification: (data) => {
+    if (!isPatientUser.value) staffNotifCount.value = (data.items || []).length
+  },
+  onMessage: () => {
+    if (isPatientUser.value) incrementUnreadMessages()
+  },
+})
 
 onMounted(() => {
   loadUserPhoto()

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../config/api_config.dart';
 import '../services/api_service.dart';
 import '../config/app_routes.dart';
 import '../widgets/app_scaffold.dart';
@@ -44,7 +43,7 @@ class _DoctorsPublicScreenState extends State<DoctorsPublicScreen> {
       }
       _specialites = specs.toList()..sort();
       if (_doctors.isEmpty && !_apiOk) {
-        _error = 'Serveur injoignable.\n${ApiConfig.helpMessage}';
+        _error = 'Serveur injoignable. Vérifiez votre connexion.';
       } else if (_doctors.isEmpty) {
         _error = 'Aucun médecin en base.\nCréez-en un dans /manage/ (médecins).';
       }
@@ -78,27 +77,6 @@ class _DoctorsPublicScreenState extends State<DoctorsPublicScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Material(
-            color: _apiOk ? SghiTheme.tealSoft : Colors.orange.shade50,
-            child: ListTile(
-              dense: true,
-              leading: Icon(
-                _apiOk ? Icons.cloud_done : Icons.cloud_off,
-                color: _apiOk ? SghiTheme.teal : Colors.orange.shade800,
-                size: 20,
-              ),
-              title: Text(
-                _apiOk ? 'API connectée' : 'API non joignable',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                _api.activeBaseUrl,
-                style: const TextStyle(fontSize: 10, color: SghiTheme.inkMuted),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: TextField(
@@ -107,7 +85,7 @@ class _DoctorsPublicScreenState extends State<DoctorsPublicScreen> {
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: SghiTheme.surfaceOf(context),
               ),
               onChanged: (v) => setState(() => _search = v),
             ),
@@ -119,8 +97,8 @@ class _DoctorsPublicScreenState extends State<DoctorsPublicScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 children: [
-                  _chip('Tous', _filter.isEmpty, () => setState(() => _filter = '')),
-                  ..._specialites.map((s) => _chip(s, _filter == s, () => setState(() => _filter = s))),
+                  _chip(context, 'Tous', _filter.isEmpty, () => setState(() => _filter = '')),
+                  ..._specialites.map((s) => _chip(context, s, _filter == s, () => setState(() => _filter = s))),
                 ],
               ),
             ),
@@ -134,9 +112,13 @@ class _DoctorsPublicScreenState extends State<DoctorsPublicScreen> {
                             padding: const EdgeInsets.all(24),
                             children: [
                               const SizedBox(height: 32),
-                              Icon(Icons.medical_services_outlined, size: 48, color: SghiTheme.inkMuted),
+                              Icon(Icons.medical_services_outlined, size: 48, color: SghiTheme.inkMutedOf(context)),
                               const SizedBox(height: 16),
-                              Text(_error ?? 'Aucun médecin trouvé', textAlign: TextAlign.center, style: const TextStyle(color: SghiTheme.inkMuted)),
+                              Text(
+                                _error ?? 'Aucun médecin trouvé',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: SghiTheme.inkMutedOf(context)),
+                              ),
                               const SizedBox(height: 16),
                               FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Réessayer')),
                             ],
@@ -167,14 +149,14 @@ class _DoctorsPublicScreenState extends State<DoctorsPublicScreen> {
     );
   }
 
-  Widget _chip(String label, bool selected, VoidCallback onTap) {
+  Widget _chip(BuildContext context, String label, bool selected, VoidCallback onTap) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilterChip(
         label: Text(label, style: const TextStyle(fontSize: 12)),
         selected: selected,
         onSelected: (_) => onTap(),
-        selectedColor: SghiTheme.tealSoft,
+        selectedColor: SghiTheme.tealSoftOf(context),
         checkmarkColor: SghiTheme.teal,
       ),
     );
@@ -196,7 +178,7 @@ class _DoctorCard extends StatelessWidget {
     final initials = '${prenom.isNotEmpty ? prenom[0] : ''}${nom.isNotEmpty ? nom[0] : ''}'.toUpperCase();
 
     return Container(
-      decoration: SghiTheme.cardDecoration,
+      decoration: SghiTheme.cardDecorationFor(context),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -228,8 +210,14 @@ class _DoctorCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(spec.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: SghiTheme.teal, letterSpacing: 0.5)),
-                            Text('Dr $nom $prenom', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: SghiTheme.ink)),
+                            Text(
+                              spec.toUpperCase(),
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: SghiTheme.teal, letterSpacing: 0.5),
+                            ),
+                            Text(
+                              'Dr $nom $prenom',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: SghiTheme.inkOf(context)),
+                            ),
                           ],
                         ),
                       ),
@@ -238,14 +226,14 @@ class _DoctorCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   if (tel.isNotEmpty)
                     Row(children: [
-                      const Icon(Icons.call, size: 14, color: SghiTheme.inkMuted),
+                      Icon(Icons.call, size: 14, color: SghiTheme.inkMutedOf(context)),
                       const SizedBox(width: 4),
-                      Expanded(child: Text(tel, style: const TextStyle(fontSize: 12, color: SghiTheme.inkMuted))),
+                      Expanded(child: Text(tel, style: TextStyle(fontSize: 12, color: SghiTheme.inkMutedOf(context)))),
                     ]),
-                  const Row(children: [
-                    Icon(Icons.schedule, size: 14, color: SghiTheme.inkMuted),
-                    SizedBox(width: 4),
-                    Text('Sur rendez-vous', style: TextStyle(fontSize: 12, color: SghiTheme.inkMuted)),
+                  Row(children: [
+                    Icon(Icons.schedule, size: 14, color: SghiTheme.inkMutedOf(context)),
+                    const SizedBox(width: 4),
+                    Text('Sur rendez-vous', style: TextStyle(fontSize: 12, color: SghiTheme.inkMutedOf(context))),
                   ]),
                   const Spacer(),
                   SizedBox(

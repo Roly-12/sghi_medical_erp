@@ -1,36 +1,71 @@
 import 'package:flutter/material.dart';
 import '../config/app_routes.dart';
+import '../services/hub_stats_loader.dart';
+import '../services/hub_user_context.dart';
 import '../widgets/app_scaffold.dart';
+import '../widgets/hub/hub_widgets.dart';
 
-class LaboratoireHubScreen extends StatelessWidget {
+/// Équivalent `BiologisteHub.vue`.
+class LaboratoireHubScreen extends StatefulWidget {
   const LaboratoireHubScreen({super.key});
+
+  @override
+  State<LaboratoireHubScreen> createState() => _LaboratoireHubScreenState();
+}
+
+class _LaboratoireHubScreenState extends State<LaboratoireHubScreen> {
+  HubUserContext? _user;
+  Map<String, String> _stats = {};
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final user = await HubUserContext.load();
+    try {
+      _stats = await HubStatsLoader.biologiste();
+    } catch (_) {
+      _stats = {};
+    }
+    if (mounted) {
+      setState(() {
+        _user = user;
+        _loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'Laboratoire — Biologiste',
       variant: 'staff',
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _card(context, 'Validation', 'Valider les résultats', Icons.verified, AppRoutes.biologisteValidation),
-          _card(context, 'Résultats', 'Historique des analyses', Icons.science, AppRoutes.biologisteResultats),
-          _card(context, 'Prescriptions', 'Examens prescrits', Icons.biotech, AppRoutes.laboratory),
-          _card(context, 'Notifications', 'Alertes labo', Icons.notifications, AppRoutes.notifications),
+      actions: [HubProfileAction(photoUrl: _user?.photoUrl)],
+      body: RoleHubBody(
+        title: 'Laboratoire — Biologiste',
+        subtitle: 'Validation des résultats, supervision des analyses et audit qualité.',
+        userName: _user?.displayName,
+        photoUrl: _user?.photoUrl,
+        roleBadge: _user?.roleBadge,
+        loading: _loading,
+        onRefresh: _load,
+        stats: [
+          HubStatItem('À valider', _stats['aValider'] ?? '0', accent: Colors.purple),
+          HubStatItem('Validés', _stats['valides'] ?? '0', accent: Colors.green),
+          HubStatItem('En cours', _stats['enAttente'] ?? '0', accent: Colors.amber.shade700),
+          HubStatItem('Taux validation', '${_stats['taux'] ?? '0'}%', accent: Colors.blue),
         ],
-      ),
-    );
-  }
-
-  Widget _card(BuildContext context, String title, String subtitle, IconData icon, String route) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: CircleAvatar(child: Icon(icon)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.pushNamed(context, route),
+        quickLinks: const [
+          HubQuickLink(route: AppRoutes.biologisteValidation, icon: Icons.verified, title: 'Validation', desc: 'Valider et publier les résultats.', iconBg: Color(0xFFF3E8FF), iconColor: Color(0xFF7E22CE)),
+          HubQuickLink(route: AppRoutes.biologisteResultats, icon: Icons.science, title: 'Résultats', desc: 'Consultation et historique des analyses.', iconBg: Color(0xFFF3E8FF), iconColor: Color(0xFF7E22CE)),
+          HubQuickLink(route: AppRoutes.laboratory, icon: Icons.biotech, title: 'Prescriptions', desc: 'Examens prescrits et suivi clinique.', iconBg: Color(0xFFF3E8FF), iconColor: Color(0xFF7E22CE)),
+          HubQuickLink(route: AppRoutes.notifications, icon: Icons.notifications, title: 'Notifications', desc: 'Alertes laboratoire.', iconBg: Color(0xFFF3E8FF), iconColor: Color(0xFF7E22CE)),
+        ],
       ),
     );
   }

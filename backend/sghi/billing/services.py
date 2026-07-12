@@ -28,13 +28,36 @@ def verifier_eligibilite_examen(patient_id: int) -> tuple[bool, str | None]:
     )
 
 
-def verifier_eligibilite_paiement(patient_id: int, mode_paiement: str) -> tuple[bool, str | None]:
-    """Vérifie si le patient peut effectuer un paiement."""
-    if mode_paiement in ('MTN', 'AIRTEL'):
-        if not patient_consultation_est_payee(patient_id):
-            return False, 'Reçu de consultation requis pour le paiement mobile.'
-        if not patient_consultation_exists(patient_id):
-            return False, 'Aucune consultation trouvée pour ce patient.'
+def verifier_eligibilite_paiement(
+    patient_id: int,
+    mode_paiement: str,
+    facture_id: int | None = None,
+) -> tuple[bool, str | None]:
+    """Vérifie si le patient peut effectuer un paiement mobile.
+
+  - Payer une facture de consultation : toujours autorisé (premier paiement mobile).
+  - Payer labo / pharmacie / autre : consultation déjà soldée requise.
+    """
+    if mode_paiement not in ('MTN', 'AIRTEL', 'ORANGE'):
+        return True, None
+
+    if not patient_consultation_exists(patient_id):
+        # Facture pharmacie seule sans consultation en base : autoriser le paiement de la facture courante
+        if facture_id and LigneFacture.objects.filter(facture_id=facture_id).exists():
+            return True, None
+        return False, 'Aucune consultation trouvée pour ce patient.'
+
+    if facture_id and LigneFacture.objects.filter(
+        facture_id=facture_id, type_ligne='CONSULTATION'
+    ).exists():
+        return True, None
+
+    if not patient_consultation_est_payee(patient_id):
+        return False, (
+            'La consultation doit être réglée avant un paiement mobile '
+            'pour les autres prestations (examens, pharmacie, etc.).'
+        )
+
     return True, None
 
 

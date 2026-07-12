@@ -8,8 +8,12 @@ class AppRoutes {
   static const login = '/login';
   static const loginStaff = '/login-staff';
   static const forgotPassword = '/forgot-password';
+  static const resetPassword = '/reset-password';
   static const register = '/register';
   static const verifyMfa = '/verify-mfa';
+  static const installation = '/installation';
+  static const bootstrap = '/bootstrap';
+  static const patientForm = '/patient-form';
 
   static const medecins = '/medecins';
   static const rendezVous = '/rendez-vous';
@@ -66,6 +70,14 @@ class AppRoutes {
   static const notifications = '/notifications';
   static const scanQr = '/scan-qr';
 
+  static const profil = '/profil';
+  static const medecinAgenda = '/medecin/agenda';
+  static const medecinMessagerie = '/medecin/messagerie';
+  static const patientDetail = '/patient-detail';
+  static const adminUsers = '/admin/users';
+  /// Alias frontend (`LaboratoireHub` pour le rôle laborantin).
+  static const laboratoireLaborantinHubAlt = '/laboratoire/laborantin-hub';
+
   /// Parcours public sans connexion (comme `GUEST_PUBLIC_PATHS` web).
   static const guestPaths = {
     accueil,
@@ -75,6 +87,10 @@ class AppRoutes {
     loginStaff,
     register,
     verifyMfa,
+    forgotPassword,
+    resetPassword,
+    installation,
+    bootstrap,
     medecins,
     rendezVous,
     pharmacieBoutique,

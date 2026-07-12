@@ -1,5 +1,8 @@
-/** Préfixe API canonique (CdC) — une seule montée Django : /api/v1/ */
-export const API_PREFIX = '/api/v1'
+/** Préfixe API — dev: proxy Vite `/api/v1` ; prod Vercel: `VITE_API_BASE_URL` */
+const API_ROOT = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+export const API_PREFIX = API_ROOT ? `${API_ROOT}/api/v1` : '/api/v1'
+/** Base médias (logos uploadés) */
+export const MEDIA_BASE = API_ROOT || ''
 
 let csrfToken = null
 
@@ -16,6 +19,49 @@ export const initCsrf = async () => {
 const getCsrfFromCookie = () => {
   const m = document.cookie.match(/csrftoken=([^;]+)/)
   return m ? decodeURIComponent(m[1]) : null
+}
+
+/** Message utilisateur lisible — masque les tracebacks techniques */
+export function formatApiError(err, fallback = 'Une erreur est survenue. Réessayez.') {
+  if (!err) return fallback
+  if (typeof err === 'string') {
+    if (err.includes('Traceback') || err.includes('django.') || err.length > 240) return fallback
+    return err
+  }
+  const msg = err.error || err.detail || err.message
+  if (Array.isArray(err.detail) && err.detail.length) {
+    const first = err.detail[0]
+    if (first?.msg) return `Données invalides : ${first.msg}`
+  }
+  if (typeof err.detail === 'string' && err.detail.trim()) {
+    return err.detail
+  }
+  if (typeof msg === 'string' && msg.trim()) {
+    if (msg.includes('Traceback') || msg.includes('IntegrityError') || msg.includes('django.db')
+      || msg.includes('DoesNotExist') || msg.includes('matches the given query')) {
+      return fallback
+    }
+    return msg
+  }
+  return fallback
+}
+
+function sanitizeHttpError(data, rawText, status) {
+  const fallback = status >= 500
+    ? 'Erreur serveur. Réessayez dans un instant.'
+    : 'Requête refusée. Vérifiez les informations saisies.'
+  if (typeof data === 'object' && data !== null) {
+    const msg = data.error || data.detail || data.message
+    if (typeof msg === 'string' && (msg.includes('Traceback') || msg.includes('IntegrityError') || msg.includes('django.'))) {
+      return { error: fallback, _httpStatus: status }
+    }
+    return { ...data, _httpStatus: status }
+  }
+  if (typeof rawText === 'string' && (rawText.includes('Traceback') || rawText.includes('IntegrityError') || rawText.includes('django.'))) {
+    return { error: fallback, _httpStatus: status }
+  }
+  const short = typeof rawText === 'string' && rawText.length < 200 ? rawText : fallback
+  return { error: short || fallback, _httpStatus: status }
 }
 
 const request = async (path, options = {}) => {
@@ -54,9 +100,11 @@ const request = async (path, options = {}) => {
   }
 
   if (!response.ok) {
-    const err = typeof data === 'object' ? data : { error: text || response.statusText }
-    err._httpStatus = response.status
-    throw err
+    throw sanitizeHttpError(
+      typeof data === 'object' ? data : null,
+      text,
+      response.status,
+    )
   }
   if (data && typeof data === 'object' && data.success === false) {
     throw data
@@ -75,7 +123,7 @@ export async function postSafe(path, body = {}) {
   } catch (err) {
     return {
       success: false,
-      error: err?.error || err?.detail || err?.message || 'Erreur réseau',
+      error: formatApiError(err, 'Erreur réseau'),
       _httpStatus: err?._httpStatus,
     }
   }
@@ -102,6 +150,12 @@ export const resetPassword = (token, newPassword) => request('/auth/reset-passwo
 })
 
 export const ackCredentialsPopup = () => request('/auth/ack-credentials-popup', { method: 'POST' })
+
+export const getSetupStatus = () => request('/setup/status')
+export const bootstrapSetup = (data) => request('/setup/bootstrap', {
+  method: 'POST',
+  body: JSON.stringify(data),
+})
 
 export const getAdminUsers = () => request('/admin/users')
 export const createAdminUser = (data) => request('/admin/users', { method: 'POST', body: JSON.stringify(data) })
@@ -162,7 +216,8 @@ export const occupyBed = (id) => request(`/lits/${id}/occuper`, { method: 'PUT' 
 export const freeBed = (id) => request(`/lits/${id}/liberer`, { method: 'PUT' })
 
 // ========== HOSPITALISATIONS ==========
-export const getHospitalisations = () => request('/hospitalisations')
+export const getHospitalisations = (page = 1, pageSize = 25) =>
+  request(`/hospitalisations?page=${page}&page_size=${pageSize}`)
 export const getActiveHospitalisations = () => request('/hospitalisations/actives')
 export const createHospitalisation = (data) => request('/hospitalisations', {
   method: 'POST',
@@ -177,7 +232,9 @@ export const transferHospitalisation = (id, data) => request(`/consultations/hos
 })
 
 // ========== PHARMACIE ==========
-export const getPharmacyProducts = () => request('/pharmacy/produits')
+export const getPharmacyProducts = (page = 1, pageSize = 25) =>
+  request(`/pharmacy/produits?page=${page}&page_size=${pageSize}`)
+export const getPharmacyProductsStats = () => request('/pharmacy/produits/stats')
 export const getCriticalProducts = () => request('/pharmacy/produits/critiques')
 export const getPharmacyMovements = () => request('/pharmacy/mouvements')
 export const getPharmacySuppliers = () => request('/pharmacy/fournisseurs')
@@ -204,8 +261,12 @@ export const deleteSupplier = (id) => request(`/pharmacy/fournisseurs/${id}`, { 
 
 // ========== LABORATOIRE ==========
 export const getExamTypes = () => request('/laboratory/types')
-export const getExamens = () => request('/laboratory/examens')
+export const createExamType = (data) => request('/laboratory/types', { method: 'POST', body: JSON.stringify(data) })
+export const getExamens = (page = 1, pageSize = 25) =>
+  request(`/laboratory/examens?page=${page}&page_size=${pageSize}`)
+export const getExamensStats = () => request('/laboratory/examens/stats')
 export const getExamensEnAttente = () => request('/laboratory/examens/en-attente')
+export const getExamensAValider = () => request('/laboratory/examens/a-valider')
 export const createExamen = (data) => request('/laboratory/examens', {
   method: 'POST',
   body: JSON.stringify(data),
@@ -222,7 +283,13 @@ export const publierExamen = (id) => request(`/laboratory/examens/${id}/publier`
 export const getExamenPdfUrl = (id) => `${API_PREFIX}/laboratory/examens/${id}/pdf`
 
 // ========== FACTURATION ==========
-export const getFactures = () => request('/billing/factures')
+export const getFactures = (page = 1, pageSize = 25, { statut, patientId } = {}) => {
+  const params = new URLSearchParams({ page, page_size: pageSize })
+  if (statut) params.set('statut', statut)
+  if (patientId) params.set('patient_id', patientId)
+  return request(`/billing/factures?${params}`)
+}
+export const getFacturesStats = () => request('/billing/factures/stats')
 export const createFacture = (data) => request('/billing/factures', {
   method: 'POST',
   body: JSON.stringify(data),
@@ -233,6 +300,7 @@ export const addLigneFacture = (data) => request('/billing/factures/lignes', {
   body: JSON.stringify(data),
 })
 export const getPaiements = (factureId) => request(`/billing/factures/${factureId}/paiements`)
+export const getPaiementsRecents = (limit = 10) => request(`/billing/paiements/recents?limit=${limit}`)
 export const addPaiement = (factureId, data) => request('/billing/paiements', {
   method: 'POST',
   body: JSON.stringify({ facture_id: factureId, ...data }),
@@ -285,7 +353,8 @@ export const createChambre = (data) => request('/chambres', { method: 'POST', bo
 export const createLit = (data) => request('/lits', { method: 'POST', body: JSON.stringify(data) })
 
 // ========== PRESCRIPTIONS ==========
-export const getPrescriptions = () => request('/clinical/prescriptions')
+export const getPrescriptions = (page = 1, pageSize = 25) =>
+  request(`/clinical/prescriptions?page=${page}&page_size=${pageSize}`)
 export const createPrescription = (data) => request('/clinical/prescriptions', { method: 'POST', body: JSON.stringify(data) })
 export const validerPrescription = (id) => request(`/clinical/prescriptions/${id}/valider`, { method: 'POST' })
 export const signerPrescription = (id, payload = {}) => request(`/clinical/prescriptions/${id}/signer`, {
@@ -294,8 +363,12 @@ export const signerPrescription = (id, payload = {}) => request(`/clinical/presc
 })
 
 // ========== RH ==========
-export const getPersonnel = () => request('/rh/personnel')
-export const getPlanning = () => request('/rh/planning')
+export const getPersonnel = (page = 1, pageSize = 25) => request(`/rh/personnel?page=${page}&page_size=${pageSize}`)
+export const getPlanning = (page = 1, pageSize = 25, serviceId = null) => {
+  const params = new URLSearchParams({ page, page_size: pageSize })
+  if (serviceId) params.set('service_id', serviceId)
+  return request(`/rh/planning?${params}`)
+}
 
 // ========== AUDIT ==========
 export const getAuditLogs = () => request('/audit-logs')
@@ -336,6 +409,7 @@ export const getPublicDoctors = (specialite) => {
   return request(`/public/medecins${qs}`)
 }
 export const getSpecialites = () => request('/public/specialites')
+export const getPublicStats = () => request('/public/stats')
 export const getPublicPharmacyProducts = () => request('/public/pharmacie/produits')
 export const createRendezVous = (data) => request('/public/rendez-vous', { method: 'POST', body: JSON.stringify(data) })
 export const getMesRendezVous = () => request('/public/rendez-vous/mes')
@@ -347,15 +421,16 @@ export const sendContactMessage = (data) => request('/public/contact', { method:
 
 // ========== CONSULTATIONS / CIM-10 ==========
 export const searchCIM10 = (q = '') => request(`/consultations/cim10?q=${encodeURIComponent(q)}`)
-export const getConsultations = (patientId) => {
-  const qs = patientId ? `?patient_id=${patientId}` : ''
-  return request(`/consultations/consultations${qs}`)
+export const getConsultations = (patientId, page = 1, pageSize = 25) => {
+  const params = new URLSearchParams({ page, page_size: pageSize })
+  if (patientId) params.set('patient_id', patientId)
+  return request(`/consultations?${params}`)
 }
-export const createConsultation = (data) => request('/consultations/consultations', {
+export const createConsultation = (data) => request('/consultations', {
   method: 'POST',
   body: JSON.stringify(data),
 })
-export const cloturerConsultation = (id) => request(`/consultations/consultations/${id}/cloturer`, { method: 'POST' })
+export const cloturerConsultation = (id) => request(`/consultations/${id}/cloturer`, { method: 'POST' })
 export const uploadDocumentMedical = (patientId, titre, file, typeDocument = 'AUTRE') => {
   const fd = new FormData()
   fd.append('file', file)
@@ -400,7 +475,10 @@ export const envoyerMessage = (conversationId, contenu) => request('/mobile/conv
   method: 'POST',
   body: JSON.stringify({ conversation_id: conversationId, contenu }),
 })
-export const getMessages = (conversationId) => request(`/mobile/conversations/${conversationId}/messages`)
+export const getMessages = async (conversationId, page = 1, pageSize = 50) => {
+  const data = await request(`/mobile/conversations/${conversationId}/messages?page=${page}&page_size=${pageSize}`)
+  return data?.items ?? (Array.isArray(data) ? data : [])
+}
 export const syncPushRegister = (token, platform = 'web') => request('/sync/push', {
   method: 'POST',
   body: JSON.stringify({ action: 'register_token', token, platform }),
@@ -450,9 +528,9 @@ export const getRendezVousPrioritaires = () => request('/medecin/rendez-vous-pri
 
 // ========== STATISTIQUES ==========
 export const getMesStatistiques = () => request('/statistiques/mes-statistiques')
-export const getStatistiquesRole = (role) => request(`/statistiques/statistiques/role/${role}`)
-export const getStatistiquesUser = (userId) => request(`/statistiques/statistiques/${userId}`)
-export const resetStatistiquesMensuelles = (userId) => request(`/statistiques/statistiques/${userId}/reset-mensuel`, { method: 'POST' })
+export const getStatistiquesRole = (role) => request(`/statistiques/role/${role}`)
+export const getStatistiquesUser = (userId) => request(`/statistiques/${userId}`)
+export const resetStatistiquesMensuelles = (userId) => request(`/statistiques/${userId}/reset-mensuel`, { method: 'POST' })
 
 // ========== PROFIL ==========
 export const updateProfile = (data) => request('/profile', { method: 'PUT', body: JSON.stringify(data) })
@@ -466,6 +544,13 @@ export const uploadPhoto = (formData) => {
     headers: {} // Ne pas définir Content-Type, le navigateur le fait pour FormData
   })
 }
+
+// Compte mobile money du patient (utilisé pour les paiements simulés en ligne)
+export const getMobileMoneyAccount = () => request('/patient/mobile-money-account')
+export const saveMobileMoneyAccount = (data) => request('/patient/mobile-money-account', {
+  method: 'POST',
+  body: JSON.stringify(data),
+})
 
 // ========== MÉDECINS ==========
 export const getDoctors = () => request('/medecins')

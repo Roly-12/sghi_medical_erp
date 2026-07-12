@@ -4,6 +4,7 @@ import '../config/app_routes.dart';
 import '../services/auth_service.dart';
 import '../utils/app_auth.dart';
 import '../widgets/site_logo.dart';
+import '../widgets/password_field.dart';
 
 /// Connexion personnel CHU — MFA par email (comme le frontend web).
 class StaffLoginScreen extends StatefulWidget {
@@ -16,11 +17,8 @@ class StaffLoginScreen extends StatefulWidget {
 class _StaffLoginScreenState extends State<StaffLoginScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _mfaController = TextEditingController();
   final _api = ApiService();
   bool _loading = false;
-  bool _showMfa = false;
-  String? _tempEmail;
   String? _error;
   String? _info;
 
@@ -54,11 +52,13 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
       );
       if (response['success'] == true) {
         if (response['mfa_required'] == true) {
-          setState(() {
-            _showMfa = true;
-            _tempEmail = response['email']?.toString().trim().toLowerCase();
-            _loading = false;
-          });
+          final email = response['email']?.toString().trim().toLowerCase();
+          if (email != null && email.isNotEmpty) {
+            await AuthService.saveMfaEmail(email);
+          }
+          if (!mounted) return;
+          Navigator.pushNamed(context, AppRoutes.verifyMfa, arguments: {'staff': true});
+          setState(() => _loading = false);
         } else {
           await _finishLogin(response);
         }
@@ -76,46 +76,8 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
     }
   }
 
-  Future<void> _verifyMfa() async {
-    final email = (_tempEmail ?? '').trim().toLowerCase();
-    if (email.isEmpty) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final response = await _api.verifyMFA(email, _mfaController.text.trim());
-      if (response['success'] == true) {
-        await _finishLogin(response);
-      } else {
-        setState(() {
-          _error = response['error']?.toString() ?? 'Code invalide';
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _error = 'Erreur de vérification MFA';
-        _loading = false;
-      });
-    }
-  }
-
   Future<void> _forgotPassword() async {
-    final id = _usernameController.text.trim();
-    if (id.isEmpty) {
-      setState(() => _error = 'Saisissez votre identifiant d\'abord');
-      return;
-    }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    final res = await _api.forgotPassword(id);
-    setState(() {
-      _loading = false;
-      _info = res['message']?.toString() ?? 'Demande envoyée à l\'administrateur.';
-    });
+    Navigator.pushNamed(context, AppRoutes.forgotPassword);
   }
 
   Future<void> _showCredentialsPopup(Map<String, dynamic> popup) {
@@ -164,47 +126,30 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                     children: [
                       const SiteLogo(size: 72, variant: 'light'),
                       const SizedBox(height: 16),
-                      Text(
-                        _showMfa ? 'Vérification MFA' : 'Connexion staff',
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                      const Text(
+                        'Connexion staff',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                       ),
-                      Text(
-                        _showMfa ? 'Code envoyé à $_tempEmail' : 'Vérification MFA par email',
-                        style: const TextStyle(color: Colors.grey),
+                      const Text(
+                        'Vérification MFA par email',
+                        style: TextStyle(color: Colors.grey),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
-                      if (!_showMfa) ...[
-                        TextField(
-                          controller: _usernameController,
-                          decoration: const InputDecoration(
-                            labelText: 'Identifiant (email)',
-                            border: OutlineInputBorder(),
-                          ),
+                      TextField(
+                        controller: _usernameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Identifiant (email)',
+                          border: OutlineInputBorder(),
                         ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _passwordController,
-                          obscureText: true,
-                          onSubmitted: (_) => _login(),
-                          decoration: const InputDecoration(
-                            labelText: 'Mot de passe',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ] else ...[
-                        TextField(
-                          controller: _mfaController,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          textAlign: TextAlign.center,
-                          decoration: const InputDecoration(
-                            labelText: 'Code à 6 chiffres',
-                            border: OutlineInputBorder(),
-                            counterText: '',
-                          ),
-                        ),
-                      ],
+                      ),
+                      const SizedBox(height: 12),
+                      PasswordField(
+                        controller: _passwordController,
+                        onSubmitted: (_) => _login(),
+                        labelText: 'Mot de passe',
+                        border: const OutlineInputBorder(),
+                      ),
                       if (_error != null) ...[
                         const SizedBox(height: 12),
                         Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center),
@@ -217,12 +162,11 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed: _loading ? null : (_showMfa ? _verifyMfa : _login),
-                          child: Text(_loading ? 'Connexion…' : (_showMfa ? 'Valider le code' : 'Se connecter')),
+                          onPressed: _loading ? null : _login,
+                          child: Text(_loading ? 'Connexion…' : 'Se connecter', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                         ),
                       ),
-                      if (!_showMfa)
-                        TextButton(onPressed: _loading ? null : _forgotPassword, child: const Text('Mot de passe oublié ?')),
+                      TextButton(onPressed: _loading ? null : _forgotPassword, child: const Text('Mot de passe oublié ?')),
                       TextButton(
                         onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.login),
                         child: const Text('← Connexion patient'),

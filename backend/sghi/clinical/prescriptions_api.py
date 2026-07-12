@@ -63,7 +63,7 @@ def _decremente_stock_prescription(prescription, user, motif: str):
     return True, None
 
 
-@router.get("/prescriptions", response=List[PrescriptionOut])
+@router.get("/prescriptions")
 def list_prescriptions(
     request,
     hospitalisation_id: Optional[int] = None,
@@ -71,33 +71,32 @@ def list_prescriptions(
     page: int = 1,
     page_size: int = 25,
 ):
-    """Liste des prescriptions avec pagination"""
+    """Liste paginée des prescriptions — format {items, total, page, pages}."""
+    from sghi.pagination import paginate_queryset
+
     _, st, body = guard_prescription_staff(request)
     if st:
         return st, body
     qs = Prescription.objects.select_related(
         "hospitalisation__patient", "medecin__user"
-    )
+    ).order_by("-created_at")
     if hospitalisation_id:
         qs = qs.filter(hospitalisation_id=hospitalisation_id)
     if statut:
         qs = qs.filter(statut=statut)
 
-    # Pagination
-    start = (page - 1) * page_size
-    end = start + page_size
-    qs = qs.order_by("-created_at")[start:end]
-
-    return [
+    p = paginate_queryset(qs, page, page_size)
+    p["items"] = [
         {
-            "id": p.id,
-            "patient": str(p.hospitalisation.patient),
-            "medecin": f"Dr {p.medecin.user.last_name}",
-            "statut": p.statut,
-            "instructions": p.instructions,
+            "id": pr.id,
+            "patient": str(pr.hospitalisation.patient),
+            "medecin": f"Dr {pr.medecin.user.last_name}",
+            "statut": pr.statut,
+            "instructions": pr.instructions,
         }
-        for p in qs
+        for pr in p["items"]
     ]
+    return p
 
 
 @router.get("/prescriptions/export")
@@ -168,7 +167,7 @@ def create_prescription(request, payload: PrescriptionIn):
         return st, body
     hospitalisation = get_object_or_404(Hospitalisation, id=payload.hospitalisation_id)
     if hospitalisation.statut != "ACTIVE":
-        return {"success": False, "error": "Hospitalisation active requise"}
+        return 400, {"success": False, "error": "Hospitalisation active requise"}
 
     # Validation: Vérifier que le patient a été consulté avant de créer une ordonnance
     from clinical.models import Consultation
@@ -179,7 +178,7 @@ def create_prescription(request, payload: PrescriptionIn):
     ).exists()
 
     if not consultation_exists:
-        return {
+        return 400, {
             "success": False,
             "error": "Le patient doit avoir été consulté par un médecin avant de recevoir une ordonnance",
         }
@@ -215,9 +214,13 @@ def create_prescription(request, payload: PrescriptionIn):
     return {"id": prescription.id, "success": True}
 
 
+class SignerPrescriptionIn(Schema):
+    payload: str = ""
+
+
 @router.post("/prescriptions/{prescription_id}/signer")
 @transaction.atomic
-def signer_prescription(request, prescription_id: int, payload: dict):
+def signer_prescription(request, prescription_id: int, payload: SignerPrescriptionIn):
     from clinical.services import signature_ordonnance
 
     user, st, body = guard_prescription_staff(request)
@@ -232,7 +235,7 @@ def signer_prescription(request, prescription_id: int, payload: dict):
     medecin = prescription.medecin
     old_statut = prescription.statut
     sig = signature_ordonnance(
-        prescription.id, medecin.id, payload.get("payload", prescription.instructions)
+        prescription.id, medecin.id, payload.payload or prescription.instructions
     )
     prescription.signer(medecin, sig)
     ok, err = _decremente_stock_prescription(

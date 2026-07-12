@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
-    <div class="flex justify-between items-center flex-wrap gap-3">
+    <div class="sghi-page-header">
       <div>
-        <h2 class="text-2xl font-semibold text-slate-900">Annuaire des médecins</h2>
+        <h2 class="sghi-title-responsive text-slate-900">Annuaire des médecins</h2>
         <p class="text-sm text-slate-500">Corps médical du CHU</p>
       </div>
       <div class="flex gap-3 flex-wrap">
@@ -31,7 +31,7 @@
         <input v-model="form.nom" placeholder="Nom *" class="border rounded-lg px-3 py-2" required />
         <input v-model="form.prenom" placeholder="Prénom *" class="border rounded-lg px-3 py-2" required />
         <input v-model="form.email" type="email" placeholder="Email *" class="border rounded-lg px-3 py-2" required />
-        <input v-model="form.password" type="password" placeholder="Mot de passe *" class="border rounded-lg px-3 py-2" required />
+        <PasswordInput v-model="form.password" input-class="border rounded-lg px-3 py-2" placeholder="Mot de passe *" required />
         <input v-model="form.specialite" placeholder="Spécialité *" class="border rounded-lg px-3 py-2" required />
         <input v-model="form.telephone" placeholder="Téléphone *" class="border rounded-lg px-3 py-2" required />
         <div class="col-span-2">
@@ -237,6 +237,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { getDoctors, updateDoctor, deleteDoctor, createDoctorAccount } from '../api'
 import { notifySuccess, notifyError, confirmAction } from '../utils/notify'
+import PasswordInput from '../components/PasswordInput.vue'
 
 const medecins = ref([])
 const searchQuery = ref('')

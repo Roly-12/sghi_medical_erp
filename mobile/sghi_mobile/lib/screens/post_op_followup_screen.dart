@@ -22,6 +22,7 @@ class _PostOpFollowupScreenState extends State<PostOpFollowupScreen> {
   double? _temp;
   bool _alerte = false;
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -30,11 +31,17 @@ class _PostOpFollowupScreenState extends State<PostOpFollowupScreen> {
   }
 
   Future<void> _load() async {
+    setState(() => _error = null);
     try {
       final h = await _api.getHospitalisationRecentePostOp();
       _hosp = h['hospitalisation'] as Map<String, dynamic>?;
       _historique = await _api.getMesSuiviPostOp();
-    } catch (_) {}
+      if (_hosp == null && _historique.isEmpty) {
+        _error = 'Espace réservé aux comptes patient avec hospitalisation récente.';
+      }
+    } catch (_) {
+      _error = 'Impossible de charger votre historique de suivi. Réessayez plus tard.';
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -72,11 +79,26 @@ class _PostOpFollowupScreenState extends State<PostOpFollowupScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (_error != null)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: SghiTheme.cardDecorationFor(context),
+                    child: Column(
+                      children: [
+                        const Icon(Icons.error_outline, color: Colors.redAccent),
+                        const SizedBox(height: 8),
+                        Text(_error!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                        const SizedBox(height: 8),
+                        TextButton(onPressed: _load, child: const Text('Réessayer')),
+                      ],
+                    ),
+                  ),
                 if (_hosp != null)
                   Container(
                     padding: const EdgeInsets.all(16),
                     margin: const EdgeInsets.only(bottom: 12),
-                    decoration: SghiTheme.cardDecoration,
+                    decoration: SghiTheme.cardDecorationFor(context),
                     child: Text(
                       'Dernière sortie : ${_hosp!['motif']}\n'
                       'Entrée ${_hosp!['date_entree']}',
@@ -85,7 +107,7 @@ class _PostOpFollowupScreenState extends State<PostOpFollowupScreen> {
                   ),
                 Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: SghiTheme.cardDecoration,
+                  decoration: SghiTheme.cardDecorationFor(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

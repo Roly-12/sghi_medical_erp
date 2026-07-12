@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/share_service.dart';
+import '../utils/parse_id.dart';
+import '../widgets/sghi_app_bar.dart';
+import '../navigation/app_drawer.dart';
 
 class BedsScreen extends StatefulWidget {
   const BedsScreen({super.key});
@@ -36,10 +39,15 @@ class _BedsScreenState extends State<BedsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        appBar: SghiAppBar(title: 'Gestion des lits', showThemeToggle: false),
+        drawer: const AppDrawer(variant: 'staff'),
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Gestion des lits')),
+      appBar: SghiAppBar(title: 'Gestion des lits'),
+      drawer: const AppDrawer(variant: 'staff'),
       body: _lits.isEmpty
           ? const Center(child: Text('Aucun lit'))
           : ListView.builder(
@@ -64,7 +72,7 @@ class _BedsScreenState extends State<BedsScreen> {
                             icon: const Icon(Icons.logout, color: Colors.orange),
                             tooltip: 'Libérer',
                             onPressed: () async {
-                              await _api.libererLit(lit['id'] as int);
+                              await _api.libererLit(parseIdOrThrow(lit['id']));
                               _load();
                             },
                           )
@@ -73,7 +81,7 @@ class _BedsScreenState extends State<BedsScreen> {
                             icon: const Icon(Icons.login, color: Colors.green),
                             tooltip: 'Occuper',
                             onPressed: () async {
-                              await _api.occuperLit(lit['id'] as int);
+                              await _api.occuperLit(parseIdOrThrow(lit['id']));
                               _load();
                             },
                           ),

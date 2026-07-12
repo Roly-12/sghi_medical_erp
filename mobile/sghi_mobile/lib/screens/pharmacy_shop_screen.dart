@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../utils/parse_id.dart';
 
 class PharmacyShopScreen extends StatefulWidget {
   const PharmacyShopScreen({super.key});
@@ -15,6 +16,7 @@ class _PharmacyShopScreenState extends State<PharmacyShopScreen> {
   final Map<int, int> _cart = {};
   bool _loading = true;
   bool _submitting = false;
+  String? _error;
 
   @override
   void initState() {
@@ -29,10 +31,16 @@ class _PharmacyShopScreenState extends State<PharmacyShopScreen> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       _produits = await _api.getPublicPharmacyProducts();
-    } catch (_) {}
-    setState(() => _loading = false);
+    } catch (_) {
+      _error = 'Impossible de charger la boutique. Vérifiez votre connexion et réessayez.';
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   double get _total {
@@ -95,12 +103,35 @@ class _PharmacyShopScreenState extends State<PharmacyShopScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
+          : _error != null
+              ? RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    children: [
+                      const SizedBox(height: 80),
+                      Center(
+                        child: Column(
+                          children: [
+                            const Icon(Icons.error_outline, color: Colors.redAccent, size: 32),
+                            const SizedBox(height: 12),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: Text(_error!, textAlign: TextAlign.center),
+                            ),
+                            const SizedBox(height: 12),
+                            TextButton(onPressed: _load, child: const Text('Réessayer')),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: _produits.length,
               itemBuilder: (_, i) {
                 final p = _produits[i];
-                final id = p['id'] as int;
+                final id = parseIdOrThrow(p['id']);
                 final qty = _cart[id] ?? 0;
                 return Card(
                   child: ListTile(

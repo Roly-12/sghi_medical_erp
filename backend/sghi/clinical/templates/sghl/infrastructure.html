@@ -48,7 +48,7 @@
           {% for s in b.services.all %}{{ s.nom }}{% if s.chambres.count %} ({{ s.chambres.count }} ch.){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
         </td>
         <td class="px-4 py-3">
-          <form method="post" onsubmit="return confirm('Supprimer ce bâtiment et tout son contenu ?')">{% csrf_token %}
+          <form method="post">{% csrf_token %}
             <input type="hidden" name="action" value="delete_batiment"/><input type="hidden" name="id" value="{{ b.id }}"/>
             <button class="text-error text-sm">Supprimer</button>
           </form>

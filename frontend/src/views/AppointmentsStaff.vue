@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
-        <h2 class="text-2xl font-bold text-slate-900">{{ title }}</h2>
+        <h2 class="sghi-title-responsive text-slate-900">{{ title }}</h2>
         <p class="text-sm text-slate-500">{{ subtitle }}</p>
       </div>
       <select v-model="filterStatut" class="border rounded-xl px-4 py-2 text-sm">
@@ -89,7 +89,7 @@
         <p class="text-sm text-slate-500 mb-3">{{ decaleModal.patient }} — {{ decaleModal.medecin }}</p>
         <input v-model="nouvelleDate" type="datetime-local" class="w-full border rounded-xl px-4 py-3 mb-4"/>
         <p class="text-xs text-slate-400 mb-4">Un email sera envoyé au patient avec la nouvelle date.</p>
-        <div class="flex gap-2 justify-end">
+        <div class="flex flex-wrap gap-2 justify-end">
           <button @click="decaleModal = null" class="px-4 py-2 border rounded-xl">Annuler</button>
           <button @click="submitDecale" :disabled="busyId" class="px-4 py-2 bg-indigo-600 text-white rounded-xl font-semibold">Confirmer</button>
         </div>
@@ -114,6 +114,7 @@ import {
   terminerRdv, decalerRdv,
 } from '../api'
 import { notifySuccess, notifyError, confirmAction } from '../utils/notify'
+import { useEventStream } from '../composables/useEventStream'
 
 const rdvs = ref([])
 const loading = ref(true)
@@ -196,4 +197,12 @@ const submitDecale = async () => {
 }
 
 onMounted(load)
+
+// Temps réel : un nouveau RDV ou un changement de statut (fait par le patient,
+// par exemple) met à jour la liste sans que le personnel ait à recharger la
+// page. On évite de rafraîchir pendant qu'une action manuelle est en cours,
+// pour ne pas créer de scintillement de la liste sous la souris de l'utilisateur.
+useEventStream({
+  onRdv: () => { if (!busyId.value) load() },
+})
 </script>

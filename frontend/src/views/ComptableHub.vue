@@ -31,7 +31,7 @@
         v-for="card in cards"
         :key="card.to"
         :to="card.to"
-        class="sghi-card sghi-card-hover p-6 block"
+        class="sghi-card sghi-card-hover p-4 sm:p-6 block"
       >
         <div class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 flex items-center justify-center mb-4">
           <span class="material-symbols-outlined">{{ card.icon }}</span>
@@ -62,7 +62,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getFactures, getJournalComptable, getPaiements } from '../api'
+import { getFacturesStats, getJournalComptable, getPaiementsRecents, formatApiError } from '../api'
+import { notifyError } from '../utils/notify'
 import { formatFCFA } from '../utils/money'
 
 const formatMoney = formatFCFA
@@ -79,31 +80,27 @@ const formatDate = (date) => date ? new Date(date).toLocaleDateString('fr-FR') :
 
 onMounted(async () => {
   try {
-    const [factures, journal] = await Promise.all([
-      getFactures(),
-      getJournalComptable(50)
+    const [factureStats, journal, paiements] = await Promise.all([
+      getFacturesStats(),
+      getJournalComptable(50),
+      getPaiementsRecents(5),
     ])
-    
-    stats.value.enAttente = factures.filter(f => f.montant_restant > 0).length
-    
-    const today = new Date().toDateString()
-    stats.value.payeesJour = factures.filter(f => 
-      f.statut === 'PAYEE' && new Date(f.date_creation).toDateString() === today
-    ).length
-    
+
+    stats.value.enAttente = factureStats.en_attente || 0
+    stats.value.payeesJour = factureStats.payees_aujourdhui || 0
+
     stats.value.especes = journal
       .filter(j => j.type_ecriture?.includes('ESPECES') || j.libelle?.includes('Espèces'))
       .reduce((s, j) => s + (j.montant || 0), 0)
-    
+
     stats.value.mobile = journal
       .filter(j => ['MTN', 'AIRTEL', 'ORANGE'].some(m => (j.reference || '').includes(m) || (j.libelle || '').includes(m)))
       .reduce((s, j) => s + (j.montant || 0), 0)
-    
-    // Dernières transactions
-    const paiements = await getPaiements()
-    dernieresTransactions.value = (paiements || []).slice(0, 5)
-  } catch (_) {
+
+    dernieresTransactions.value = paiements || []
+  } catch (e) {
     stats.value = { enAttente: 0, payeesJour: 0, especes: 0, mobile: 0 }
+    notifyError(formatApiError(e, 'Impossible de charger les statistiques comptables.'))
   }
 })
 </script>

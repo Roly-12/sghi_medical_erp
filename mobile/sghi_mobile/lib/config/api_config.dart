@@ -1,8 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 
-/// URL API unique — alignée sur le backend `/api/v1/`.
+/// URL API unique — alignée sur le backend PostgreSQL `/api/v1/`.
 class ApiConfig {
   ApiConfig._();
 
@@ -10,7 +8,7 @@ class ApiConfig {
   /// Ex. : flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000/api/v1
   static const String lanHost = String.fromEnvironment(
     'API_LAN_HOST',
-    defaultValue: '192.168.1.83',
+    defaultValue: '192.168.1.75',
   );
 
   static String get baseUrl {
@@ -21,15 +19,18 @@ class ApiConfig {
     if (kIsWeb) {
       return _normalize('http://127.0.0.1:8000/api/v1');
     }
-    if (Platform.isAndroid) {
-      // Téléphone physique : IP LAN du PC (ipconfig). Émulateur : --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
-      return _normalize('http://$lanHost:8000/api/v1');
+    if (kReleaseMode) {
+      return _normalize('https://api.sghi-medical.com/api/v1');
     }
-    if (Platform.isIOS) {
-      return _normalize('http://127.0.0.1:8000/api/v1');
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        // Émulateur Android : 10.0.2.2. Téléphone physique : définir API_BASE_URL explicitement.
+        return _normalize('http://10.0.2.2:8000/api/v1');
+      case TargetPlatform.iOS:
+        return _normalize('http://127.0.0.1:8000/api/v1');
+      default:
+        return _normalize('http://$lanHost:8000/api/v1');
     }
-    // Windows desktop / téléphone physique : IP LAN du PC
-    return _normalize('http://$lanHost:8000/api/v1');
   }
 
   static String get serverRoot {
@@ -40,6 +41,8 @@ class ApiConfig {
     return u.replaceAll(RegExp(r'/api/v1/?$'), '');
   }
 
+  static String normalize(String raw) => _normalize(raw);
+
   static String _normalize(String raw) {
     var u = raw.trim().replaceAll(RegExp(r'/+$'), '');
     if (u.endsWith('/api/v1')) return u;
@@ -49,6 +52,5 @@ class ApiConfig {
   }
 
   static String get helpMessage =>
-      'API actuelle : $baseUrl\n'
-      'Téléphone physique : flutter run --dart-define=API_BASE_URL=http://VOTRE_IP:8000/api/v1';
+      'Vérifiez votre connexion réseau ou contactez l\'administrateur.';
 }

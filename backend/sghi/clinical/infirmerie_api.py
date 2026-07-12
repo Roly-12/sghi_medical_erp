@@ -5,6 +5,7 @@ from typing import Optional
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router, Schema
+from ninja.errors import HttpError
 
 from clinical.models import PlanSoin, AdministrationSoin, ConstanteVitale
 from clinical.services import audit_metier, detecter_doses_omises
@@ -40,21 +41,50 @@ def saisir_constantes(request, payload: ConstanteIn):
     user = get_request_user(request)
     role = get_user_role(user)
     if role not in ('INFIRMIER', 'MEDECIN', 'ADMIN', 'SUPER_ADMIN') and not user.is_superuser:
-        return 403, {'success': False, 'error': 'Réservé infirmerie'}
-    c = ConstanteVitale.objects.create(
-        patient_id=payload.patient_id,
-        hospitalisation_id=payload.hospitalisation_id,
-        infirmier=user,
-        tension_systolique=payload.tension_systolique,
-        tension_diastolique=payload.tension_diastolique,
-        frequence_cardiaque=payload.frequence_cardiaque,
-        frequence_respiratoire=payload.frequence_respiratoire,
-        temperature=payload.temperature,
-        spo2=payload.spo2,
-        glycemie=payload.glycemie,
-        poids=payload.poids,
-        notes=payload.notes,
-    )
+        raise HttpError(403, "Réservé infirmerie")
+
+    def _clean_int(value, label, min_v=0, max_v=None):
+        if value is None or value == '':
+            return None
+        try:
+            n = int(value)
+        except (TypeError, ValueError):
+            return 400, {'success': False, 'error': f'{label} invalide'}
+        if n < min_v or (max_v is not None and n > max_v):
+            return 400, {'success': False, 'error': f'{label} doit être entre {min_v} et {max_v}'}
+        return n
+
+    fields = {
+        'tension_systolique': ('Tension systolique', 0, 300),
+        'tension_diastolique': ('Tension diastolique', 0, 200),
+        'frequence_cardiaque': ('Fréquence cardiaque', 0, 300),
+        'frequence_respiratoire': ('Fréquence respiratoire', 0, 80),
+        'spo2': ('SpO2', 0, 100),
+    }
+    cleaned = {}
+    for attr, (label, lo, hi) in fields.items():
+        result = _clean_int(getattr(payload, attr), label, lo, hi)
+        if isinstance(result, tuple):
+            return result
+        cleaned[attr] = result
+
+    try:
+        c = ConstanteVitale.objects.create(
+            patient_id=payload.patient_id,
+            hospitalisation_id=payload.hospitalisation_id,
+            infirmier=user,
+            tension_systolique=cleaned['tension_systolique'],
+            tension_diastolique=cleaned['tension_diastolique'],
+            frequence_cardiaque=cleaned['frequence_cardiaque'],
+            frequence_respiratoire=cleaned['frequence_respiratoire'],
+            temperature=payload.temperature,
+            spo2=cleaned['spo2'],
+            glycemie=payload.glycemie,
+            poids=payload.poids,
+            notes=payload.notes,
+        )
+    except Exception:
+        return 400, {'success': False, 'error': 'Valeurs de constantes invalides. Vérifiez SpO2 (0-100) et les autres champs.'}
     audit_metier(user, 'CONSTANTES', 'ConstanteVitale', c.id)
     return {'id': c.id, 'success': True}
 
@@ -131,7 +161,7 @@ def plans_soin_patient(request, patient_id: int):
     if role == 'PATIENT':
         profile = getattr(user, 'patient_profile', None)
         if not profile or profile.id != patient_id:
-            return 403, {'success': False, 'error': 'Accès refusé'}
+            raise HttpError(403, "Accès refusé")
     qs = PlanSoin.objects.filter(patient_id=patient_id, statut='ACTIF').select_related('hospitalisation')
     return [{
         'id': p.id,

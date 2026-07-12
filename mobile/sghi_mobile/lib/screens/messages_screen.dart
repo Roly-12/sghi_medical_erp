@@ -16,6 +16,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   List<Map<String, dynamic>> _messages = [];
   Map<String, dynamic>? _active;
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -24,38 +25,78 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       _conversations = await _api.getConversations();
       _doctors = await _api.getPublicDoctors();
-    } catch (_) {}
-    setState(() => _loading = false);
+    } catch (_) {
+      _error = 'Impossible de charger vos conversations. Vérifiez votre connexion et réessayez.';
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _selectConv(Map<String, dynamic> c) async {
+    final id = _asInt(c['id']);
+    if (id == null) return;
     _active = c;
-    _messages = await _api.getMessages(c['id'] as int);
-    setState(() {});
+    try {
+      _messages = await _api.getMessages(id);
+    } catch (_) {
+      _messages = [];
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible de charger les messages')),
+        );
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _newConversation(int medecinId) async {
-    final res = await _api.creerConversation(medecinId);
-    await _load();
-    if (res['id'] != null) {
-      final conv = _conversations.firstWhere(
-        (c) => c['id'] == res['id'],
-        orElse: () => {'id': res['id'], 'sujet': 'Question médicale'},
-      );
-      await _selectConv(conv);
+    try {
+      final res = await _api.creerConversation(medecinId);
+      await _load();
+      if (res['id'] != null) {
+        final conv = _conversations.firstWhere(
+          (c) => c['id'] == res['id'],
+          orElse: () => {'id': res['id'], 'sujet': 'Question médicale'},
+        );
+        await _selectConv(conv);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible de créer la conversation')),
+        );
+      }
     }
   }
 
   Future<void> _send() async {
     if (_active == null || _draft.text.trim().isEmpty) return;
-    await _api.envoyerMessage(_active!['id'] as int, _draft.text.trim());
-    _draft.clear();
-    _messages = await _api.getMessages(_active!['id'] as int);
-    setState(() {});
+    final id = _asInt(_active!['id']);
+    if (id == null) return;
+    try {
+      await _api.envoyerMessage(id, _draft.text.trim());
+      _draft.clear();
+      _messages = await _api.getMessages(id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Message non envoyé')),
+        );
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  int? _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '');
   }
 
   @override
@@ -64,7 +105,23 @@ class _MessagesScreenState extends State<MessagesScreen> {
       appBar: AppBar(title: const Text('Messagerie'), backgroundColor: Colors.indigo),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : Row(
+          : _error != null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.error_outline, color: Colors.redAccent, size: 32),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(_error!, textAlign: TextAlign.center),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(onPressed: _load, child: const Text('Réessayer')),
+                    ],
+                  ),
+                )
+              : Row(
               children: [
                 SizedBox(
                   width: 140,
@@ -77,9 +134,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           hint: const Text('Nouveau'),
                           items: _doctors
                               .map((m) => DropdownMenuItem(
-                                    value: m['id'] as int,
+                                    value: _asInt(m['id']),
                                     child: Text('Dr ${m['nom']}', overflow: TextOverflow.ellipsis),
                                   ))
+                              .where((item) => item.value != null)
                               .toList(),
                           onChanged: (v) {
                             if (v != null) _newConversation(v);

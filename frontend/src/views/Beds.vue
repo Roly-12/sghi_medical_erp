@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
-    <div class="flex items-center justify-between">
+    <div class="sghi-page-header">
       <div>
-        <h2 class="text-2xl font-semibold text-slate-900">Gestion des lits</h2>
+        <h2 class="sghi-title-responsive">Gestion des lits</h2>
         <p class="text-sm text-slate-500">Occupation et disponibilité des lits</p>
       </div>
     </div>

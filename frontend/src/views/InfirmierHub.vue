@@ -34,7 +34,7 @@
         v-for="card in cards"
         :key="card.to"
         :to="card.to"
-        class="sghi-card sghi-card-hover p-6 group block"
+        class="sghi-card sghi-card-hover p-4 sm:p-6 group block"
       >
         <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center mb-4">
           <span class="material-symbols-outlined">{{ card.icon }}</span>
@@ -48,7 +48,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getActiveHospitalisations, getAlertesDosesOmises } from '../api'
+import { getActiveHospitalisations, getAlertesDosesOmises, formatApiError } from '../api'
+import { notifyError } from '../utils/notify'
 import RoleStatsCharts from '../components/RoleStatsCharts.vue'
 
 const stats = ref({ patients: 0, alertes: 0, constantes: 0, plans: 0 })
@@ -64,11 +65,13 @@ const cards = [
 onMounted(async () => {
   try {
     const [hosp, alertes] = await Promise.all([
-      getActiveHospitalisations().catch(() => []),
-      getAlertesDosesOmises().catch(() => [])
+      getActiveHospitalisations(),
+      getAlertesDosesOmises(),
     ])
     stats.value.patients = hosp.length || 0
     stats.value.alertes = alertes.length || 0
-  } catch (e) { console.error('Erreur stats infirmier:', e) }
+  } catch (e) {
+    notifyError(formatApiError(e, 'Impossible de charger les statistiques infirmier.'))
+  }
 })
 </script>

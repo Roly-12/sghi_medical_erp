@@ -33,7 +33,10 @@ class MobileMoneyAccount(models.Model):
     patient = models.OneToOneField(Patient, on_delete=models.CASCADE, related_name='mobile_money_account')
     nom_du_compte = models.CharField(max_length=100, help_text="Nom du titulaire du compte Mobile Money")
     numero_paiement = models.CharField(max_length=20, help_text="Numéro de téléphone associé au compte Mobile Money")
-    code_confirmation = models.CharField(max_length=4, help_text="Code de confirmation à 4 chiffres pour les paiements")
+    code_confirmation = models.CharField(
+        max_length=128,
+        help_text="Empreinte du code de confirmation (4 chiffres, stocké de façon sécurisée)",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -41,7 +44,7 @@ class MobileMoneyAccount(models.Model):
         return f"{self.nom_du_compte} ({self.numero_paiement}) - {self.patient.nom}"
 
 class Medecin(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='medecin_profile')
     specialite = models.CharField(max_length=100)
     telephone = models.CharField(max_length=20)
     email = models.EmailField()
@@ -175,6 +178,7 @@ class RendezVous(models.Model):
     motif = models.TextField(blank=True)
     statut = models.CharField(max_length=20, choices=STATUTS, default='DEMANDE')
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['date_heure']

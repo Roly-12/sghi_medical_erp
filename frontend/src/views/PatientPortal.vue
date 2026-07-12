@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-6 w-full">
     <!-- En-tête avec logo et photo -->
     <div class="flex items-center gap-4 pt-2">
-      <SiteLogo size="lg" variant="light" />
+      <SiteLogo size="lg" />
       <div class="flex-1">
         <p class="text-xs font-semibold uppercase tracking-wider text-sghi-teal">Espace patient</p>
         <h1 class="font-display text-2xl font-bold text-sghi-ink dark:text-white">
@@ -67,7 +67,7 @@
         <h2 class="font-semibold text-lg text-sghi-ink dark:text-white">Mes statistiques</h2>
         <span class="text-xs text-sghi-muted dark:text-gray-400">Dernière activité: {{ derniereActivite }}</span>
       </div>
-      <div class="grid grid-cols-3 gap-3 text-center">
+      <div class="sghi-grid-3 gap-3 text-center">
         <div>
           <p class="text-xs text-sghi-muted dark:text-gray-400">Consultations</p>
           <p class="text-xl font-bold text-sghi-ink dark:text-white">{{ mesStats.nb_consultations || 0 }}</p>
@@ -102,7 +102,7 @@
 
     <!-- Médecins disponibles avec photos -->
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-sghi-border dark:border-gray-700 shadow-sm p-5">
-      <div class="flex items-center justify-between mb-4">
+      <div class="sghi-page-header mb-4">
         <h2 class="font-semibold text-lg dark:text-white">Médecins disponibles</h2>
         <router-link to="/medecins" class="text-sm text-sghi-teal dark:text-teal-400 font-medium hover:underline">Annuaire</router-link>
       </div>
@@ -128,7 +128,8 @@
 import { ref, computed, onMounted } from 'vue'
 import SiteLogo from '../components/SiteLogo.vue'
 import { getCurrentUser } from '../utils/auth'
-import { getMesRendezVous, getPublicDoctors, getFactures, getMesStatistiques, getMe } from '../api'
+import { getMesRendezVous, getPublicDoctors, getFacturesStats, getMesStatistiques, getMe } from '../api'
+import { useEventStream } from '../composables/useEventStream'
 
 const raw = getCurrentUser()
 const user = computed(() => ({
@@ -164,14 +165,27 @@ const loadUserPhoto = async () => {
   }
 }
 
+const reloadRdvs = async () => {
+  try { rdvs.value = await getMesRendezVous() } catch { /* on garde la liste précédente plutôt que de la vider */ }
+}
+
+// Temps réel : un RDV créé ou dont le statut change (confirmé, annulé...) met à
+// jour la liste affichée sans que le patient ait besoin de recharger la page.
+useEventStream({
+  onRdv: () => { reloadRdvs() },
+})
+
 onMounted(async () => {
   await loadUserPhoto()
-  
-  try { rdvs.value = await getMesRendezVous() } catch { rdvs.value = [] }
+
+  await reloadRdvs()
   try { doctors.value = await getPublicDoctors() } catch { doctors.value = [] }
   try {
-    const factures = await getFactures()
-    pendingInvoices.value = factures.filter(f => f.statut !== 'PAYEE' && (f.montant_restant || 0) > 0).length
+    // On utilise le compteur calculé côté serveur (sur TOUTES les factures du
+    // patient), pas seulement la première page — sinon un patient avec plus
+    // de 25 factures verrait un nombre de "factures en attente" inexact.
+    const stats = await getFacturesStats()
+    pendingInvoices.value = stats.en_attente || 0
   } catch { pendingInvoices.value = 0 }
   
   try {

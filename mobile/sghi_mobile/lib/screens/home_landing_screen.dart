@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../config/api_config.dart';
 import '../config/app_routes.dart';
 import '../services/api_service.dart';
 import '../services/site_settings_service.dart';
@@ -32,9 +31,8 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
       final s = await _api.getParametresSite();
       _siteName = s['nom_site']?.toString() ?? _siteName;
       _doctors = await _api.getDoctorsAnnuaire();
-    } catch (e) {
+    } catch (_) {
       _doctors = [];
-      _loadError = e.toString();
     }
     if (mounted) setState(() {});
   }
@@ -80,12 +78,11 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             const SizedBox(height: 8),
             if (_loadError != null)
               Card(
-                color: Colors.orange.shade50,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    'Médecins non chargés.\nAPI : ${ApiConfig.baseUrl}\nRelancez avec --dart-define=API_BASE_URL=http://IP_PC:8000/api/v1',
-                    style: const TextStyle(fontSize: 12),
+                    'Contenu temporairement indisponible. Vérifiez votre connexion ou réessayez plus tard.',
+                    style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
               )

@@ -11,6 +11,15 @@ class StorageService {
   factory StorageService() => _instance;
   StorageService._internal();
 
+  static const Map<String, dynamic> _defaultSettings = {
+    'notifications': true,
+    'darkMode': false,
+    'offlineMode': false,
+  };
+
+  /// Paramètres en mémoire quand SQLite n'est pas disponible (web).
+  static Map<String, dynamic> _memorySettings = Map<String, dynamic>.from(_defaultSettings);
+
   Future<Database> get database async {
     if (!isLocalDatabaseSupported || _initFailed) {
       throw StateError('Base locale indisponible sur cette plateforme');
@@ -108,6 +117,7 @@ class StorageService {
 
   // ========== PATIENTS ==========
   Future<void> savePatients(List<dynamic> patients) async {
+    if (!isLocalDatabaseSupported) return;
     final db = await database;
     await db.transaction((txn) async {
       for (var patient in patients) {
@@ -127,6 +137,7 @@ class StorageService {
   }
 
   Future<List<Map<String, dynamic>>> getLocalPatients({String? search}) async {
+    if (!isLocalDatabaseSupported) return [];
     final db = await database;
     if (search != null && search.isNotEmpty) {
       return await db.query(
@@ -140,6 +151,7 @@ class StorageService {
   }
 
   Future<Map<String, dynamic>?> getPatientById(String id) async {
+    if (!isLocalDatabaseSupported) return null;
     final db = await database;
     final result = await db.query('patients', where: 'id = ?', whereArgs: [id]);
     return result.isNotEmpty ? result.first : null;
@@ -147,6 +159,7 @@ class StorageService {
 
   // ========== HOSPITALISATIONS ==========
   Future<void> saveHospitalisations(List<dynamic> hospitalisations) async {
+    if (!isLocalDatabaseSupported) return;
     final db = await database;
     await db.transaction((txn) async {
       for (var h in hospitalisations) {
@@ -167,6 +180,7 @@ class StorageService {
   }
 
   Future<List<Map<String, dynamic>>> getLocalHospitalisations() async {
+    if (!isLocalDatabaseSupported) return [];
     final db = await database;
     return await db.query(
       'hospitalisations',
@@ -177,6 +191,7 @@ class StorageService {
 
   // ========== EXAMENS ==========
   Future<void> saveExamens(List<dynamic> examens) async {
+    if (!isLocalDatabaseSupported) return;
     final db = await database;
     await db.transaction((txn) async {
       for (var e in examens) {
@@ -198,6 +213,7 @@ class StorageService {
   Future<List<Map<String, dynamic>>> getLocalExamens({
     String? patientId,
   }) async {
+    if (!isLocalDatabaseSupported) return [];
     final db = await database;
     if (patientId != null) {
       return await db.query(
@@ -215,6 +231,7 @@ class StorageService {
     String operation,
     Map<String, dynamic> data,
   ) async {
+    if (!isLocalDatabaseSupported) return;
     final db = await database;
     await db.insert('pending_operations', {
       'entity': entity,
@@ -225,17 +242,27 @@ class StorageService {
   }
 
   Future<List<Map<String, dynamic>>> getPendingOperations() async {
+    if (!isLocalDatabaseSupported) return [];
     final db = await database;
     return await db.query('pending_operations', orderBy: 'timestamp ASC');
   }
 
   Future<void> deletePendingOperation(int id) async {
+    if (!isLocalDatabaseSupported) return;
     final db = await database;
     await db.delete('pending_operations', where: 'id = ?', whereArgs: [id]);
   }
 
   // ========== STATS LOCAUX ==========
   Future<Map<String, dynamic>> getLocalStats() async {
+    if (!isLocalDatabaseSupported) {
+      return {
+        'total_patients': 0,
+        'hospitalisations_actives': 0,
+        'lits_occupes': 0,
+        'taux_occupation': 0,
+      };
+    }
     final db = await database;
     final patients = await db.query('patients');
     final hospitalisations = await db.query(
@@ -265,6 +292,10 @@ class StorageService {
   }
 
   Future<void> clearAll() async {
+    if (!isLocalDatabaseSupported) {
+      _memorySettings = Map<String, dynamic>.from(_defaultSettings);
+      return;
+    }
     final db = await database;
     await db.delete('patients');
     await db.delete('hospitalisations');
@@ -274,38 +305,56 @@ class StorageService {
 
   // ========== SETTINGS ==========
   Future<Map<String, dynamic>> getSettings() async {
-    final db = await database;
-    final result = await db.query('settings');
-    if (result.isEmpty) {
-      return {'notifications': true, 'darkMode': false, 'offlineMode': false};
+    if (!isLocalDatabaseSupported) {
+      return Map<String, dynamic>.from(_memorySettings);
     }
-    final settings = <String, dynamic>{};
-    for (var row in result) {
-      final key = row['key'] as String;
-      final value = row['value'];
-      if (value == 'true') {
-        settings[key] = true;
-      } else if (value == 'false') {
-        settings[key] = false;
-      } else {
-        settings[key] = value;
+    try {
+      final db = await database;
+      final result = await db.query('settings');
+      if (result.isEmpty) {
+        return Map<String, dynamic>.from(_defaultSettings);
       }
+      final settings = <String, dynamic>{};
+      for (var row in result) {
+        final key = row['key'] as String;
+        final value = row['value'];
+        if (value == 'true') {
+          settings[key] = true;
+        } else if (value == 'false') {
+          settings[key] = false;
+        } else {
+          settings[key] = value;
+        }
+      }
+      return settings;
+    } catch (e, st) {
+      debugPrint('[SGHI] Lecture settings locale impossible: $e\n$st');
+      return Map<String, dynamic>.from(_memorySettings);
     }
-    return settings;
   }
 
   Future<void> saveSettings(Map<String, dynamic> settings) async {
-    final db = await database;
-    await db.delete('settings');
-    for (var entry in settings.entries) {
-      await db.insert('settings', {
-        'key': entry.key,
-        'value': entry.value.toString(),
-      });
+    if (!isLocalDatabaseSupported) {
+      _memorySettings = Map<String, dynamic>.from(settings);
+      return;
+    }
+    try {
+      final db = await database;
+      await db.delete('settings');
+      for (var entry in settings.entries) {
+        await db.insert('settings', {
+          'key': entry.key,
+          'value': entry.value.toString(),
+        });
+      }
+    } catch (e, st) {
+      debugPrint('[SGHI] Sauvegarde settings locale impossible: $e\n$st');
+      _memorySettings = Map<String, dynamic>.from(settings);
     }
   }
 
   Future<void> clearCache() async {
+    if (!isLocalDatabaseSupported) return;
     final db = await database;
     await db.delete('patients');
     await db.delete('hospitalisations');

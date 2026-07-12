@@ -19,6 +19,7 @@ import base64
 
 from .models import Facture, LigneFacture, Paiement, Assurance, PatientAssurance
 from clinical.models import Patient, ParametresSite
+from sghi.document_branding import get_site_branding, pdf_header_block, pdf_footer_block, qr_flowable
 
 router = Router()
 
@@ -284,44 +285,14 @@ def add_paiement(request, facture_id: int, payload: PaiementSchema):
 def get_facture_pdf(request, facture_id: int):
     """Télécharger la facture en PDF avec logo et couleurs personnalisées"""
     facture = get_object_or_404(Facture, id=facture_id)
-    params = ParametresSite.get_instance()
+    branding = get_site_branding()
+    params = branding['site']
+    couleur = branding['primary_rl']
     
-    # Créer le PDF
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=20*mm, bottomMargin=20*mm)
     styles = getSampleStyleSheet()
-    story = []
-    
-    # Style personnalisé
-    couleur = _safe_hex_color(params.couleur_primaire)
-    title_style = ParagraphStyle(
-        'CustomTitle',
-        parent=styles['Heading1'],
-        fontSize=24,
-        textColor=couleur,
-        alignment=TA_CENTER,
-        spaceAfter=30
-    )
-    
-    # Logo
-    if params.logo and params.logo.path:
-        try:
-            img = Image(params.logo.path, width=50*mm, height=20*mm)
-            img.hAlign = 'CENTER'
-            story.append(img)
-            story.append(Spacer(1, 10))
-        except:
-            pass
-    
-    # Titre
-    story.append(Paragraph(f"FACTURE {facture.numero_facture}", title_style))
-    story.append(Spacer(1, 10))
-    
-    # Informations établissement
-    story.append(Paragraph(f"<b>{params.nom_site}</b>", styles['Normal']))
-    story.append(Paragraph(params.adresse_siege, styles['Normal']))
-    story.append(Paragraph(f"Tel: {params.telephone_contact} | Email: {params.email_contact}", styles['Normal']))
-    story.append(Spacer(1, 20))
+    story = pdf_header_block(f"FACTURE {facture.numero_facture}", None, branding)
     
     # Informations patient
     story.append(Paragraph("<b>Facturé à :</b>", styles['Normal']))
@@ -395,35 +366,11 @@ def get_facture_pdf(request, facture_id: int):
     story.append(table_totaux)
     story.append(Spacer(1, 30))
     
-    # QR Code → page facture complète
     qr_url = facture_public_url(facture)
-    qr = qrcode.QRCode(version=None, box_size=4, border=2)
-    qr.add_data(qr_url)
-    qr.make(fit=True)
-    qr_img = qr.make_image(fill_color="black", back_color="white")
+    story.append(Spacer(1, 20))
+    story.extend(qr_flowable(qr_url))
+    story.extend(pdf_footer_block(branding))
     
-    qr_buffer = BytesIO()
-    qr_img.save(qr_buffer, format='PNG')
-    qr_buffer.seek(0)
-    
-    qr_image = Image(qr_buffer, width=40*mm, height=40*mm)
-    qr_image.hAlign = 'CENTER'
-    story.append(qr_image)
-    story.append(Spacer(1, 6))
-    story.append(Paragraph(
-        'Scannez pour consulter cette facture en ligne',
-        ParagraphStyle(
-            'QrHint', parent=styles['Normal'],
-            alignment=TA_CENTER, textColor=colors.grey, fontSize=8,
-        ),
-    ))
-    
-    # Footer
-    if params.footer_texte:
-        story.append(Paragraph(params.footer_texte, styles['Normal']))
-    story.append(Paragraph("<font size=8>Merci de votre confiance</font>", styles['Normal']))
-    
-    # Générer le PDF
     doc.build(story)
     buffer.seek(0)
     

@@ -3,6 +3,7 @@ import '../config/app_routes.dart';
 import '../services/auth_service.dart';
 import '../services/site_settings_service.dart';
 import '../widgets/branding_header.dart';
+import '../services/theme_settings_service.dart';
 
 /// Menu latéral aligné sur `frontend/src/components/Sidebar.vue`.
 class AppDrawer extends StatelessWidget {
@@ -44,11 +45,29 @@ class AppDrawer extends StatelessWidget {
                 ),
                 child: BrandingHeader(
                   variant: 'dark',
+                  compact: true,
                   subtitle: isStaff
                       ? _roleLabel(role)
                       : (auth ? 'Espace patient · Brazzaville' : 'Visiteur · CHU Brazzaville'),
                 ),
               ),
+              ListenableBuilder(
+                listenable: ThemeSettingsService.instance,
+                builder: (context, _) => ListTile(
+                  leading: Icon(
+                    ThemeSettingsService.instance.darkMode ? Icons.light_mode : Icons.dark_mode,
+                  ),
+                  title: Text(
+                    ThemeSettingsService.instance.darkMode ? 'Mode clair' : 'Mode sombre',
+                  ),
+                  onTap: () {
+                    ThemeSettingsService.instance.setDarkMode(
+                      !ThemeSettingsService.instance.darkMode,
+                    );
+                  },
+                ),
+              ),
+              const Divider(height: 1),
               _section(
                 auth && isPatient ? 'Mon parcours patient' : 'Navigation',
                 main,
@@ -56,6 +75,15 @@ class AppDrawer extends StatelessWidget {
               ),
               if (secondary.isNotEmpty) _section('Modules', secondary, context),
               _section('Informations', footer, context),
+              if (auth)
+                ListTile(
+                  leading: const Icon(Icons.account_circle),
+                  title: const Text('Mon profil'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.pushNamed(context, AppRoutes.profil);
+                  },
+                ),
               if (auth)
                 ListTile(
                   leading: const Icon(Icons.logout, color: Colors.red),
@@ -102,6 +130,7 @@ class AppDrawer extends StatelessWidget {
   /// Une seule liste verticale (comme la sidebar web patient).
   static List<_Item> _patientConnected() => [
         const _Item(AppRoutes.monEspace, Icons.dashboard, 'Mon espace'),
+        const _Item(AppRoutes.profil, Icons.account_circle, 'Mon profil'),
         const _Item(AppRoutes.accueil, Icons.home, 'Accueil'),
         const _Item(AppRoutes.medecins, Icons.medical_services, 'Médecins'),
         const _Item(AppRoutes.rendezVous, Icons.calendar_month, 'Rendez-vous'),
@@ -140,6 +169,7 @@ class AppDrawer extends StatelessWidget {
       const _Item(AppRoutes.notifications, Icons.notifications, 'Notifications'),
       const _Item(AppRoutes.rh, Icons.groups, 'RH'),
       const _Item(AppRoutes.audit, Icons.history, 'Audit'),
+      const _Item(AppRoutes.adminUsers, Icons.admin_panel_settings, 'Utilisateurs'),
       const _Item(AppRoutes.settings, Icons.settings, 'Paramètres'),
       const _Item(AppRoutes.scanQr, Icons.qr_code_scanner, 'Scanner QR'),
     ];
@@ -162,9 +192,8 @@ class AppDrawer extends StatelessWidget {
               AppRoutes.pharmacieMouvement,
               AppRoutes.pharmacieFournisseurs,
               AppRoutes.pharmacieHistorique,
-              AppRoutes.prescriptions,
               AppRoutes.billing,
-              AppRoutes.patients,
+              AppRoutes.scanQr,
             ].contains(i.path)).toList();
       case 'LABORANTIN':
         return [
@@ -192,23 +221,24 @@ class AppDrawer extends StatelessWidget {
       case 'MEDECIN':
         return [
           const _Item(AppRoutes.medecinHub, Icons.medical_services, 'Espace médecin'),
+          const _Item(AppRoutes.medecinAgenda, Icons.calendar_month, 'Mon agenda'),
+          const _Item(AppRoutes.medecinMessagerie, Icons.chat, 'Messages patients'),
           const _Item(AppRoutes.patients, Icons.people, 'Patients'),
           const _Item(AppRoutes.consultations, Icons.medical_information, 'Consultations'),
-          const _Item(AppRoutes.agenda, Icons.calendar_month, 'Agenda RDV'),
           const _Item(AppRoutes.prescriptions, Icons.medication, 'Prescriptions'),
           const _Item(AppRoutes.laboratory, Icons.science, 'Laboratoire'),
           const _Item(AppRoutes.notifications, Icons.notifications, 'Notifications'),
         ];
       case 'INFIRMIER':
-        return all.where((i) => [
-              AppRoutes.patients,
-              AppRoutes.infirmerie,
-              AppRoutes.beds,
-              AppRoutes.hospitalisations,
-              AppRoutes.consultations,
-              AppRoutes.messages,
-              AppRoutes.scanQr,
-            ].contains(i.path)).toList();
+        return [
+          const _Item(AppRoutes.infirmerieHub, Icons.monitor_heart, 'Espace infirmier'),
+          const _Item(AppRoutes.infirmerie, Icons.healing, 'Infirmerie'),
+          const _Item(AppRoutes.patients, Icons.people, 'Patients'),
+          const _Item(AppRoutes.beds, Icons.bed, 'Lits'),
+          const _Item(AppRoutes.hospitalisations, Icons.local_hospital, 'Hospitalisations'),
+          const _Item(AppRoutes.consultations, Icons.medical_information, 'Consultations'),
+          const _Item(AppRoutes.scanQr, Icons.qr_code_scanner, 'Scanner QR'),
+        ];
       case 'ADMIN':
       case 'SUPER_ADMIN':
         return all;

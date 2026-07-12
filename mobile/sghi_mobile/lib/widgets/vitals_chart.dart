@@ -23,8 +23,14 @@ class VitalsChart extends StatelessWidget {
     if (pts.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: SghiTheme.tealSoft, borderRadius: BorderRadius.circular(12)),
-        child: Text('$title — aucune donnée', style: const TextStyle(fontSize: 12, color: SghiTheme.inkMuted)),
+        decoration: BoxDecoration(
+          color: SghiTheme.tealSoftOf(context),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          '$title — aucune donnée',
+          style: TextStyle(fontSize: 12, color: SghiTheme.inkMutedOf(context)),
+        ),
       );
     }
     final min = pts.reduce((a, b) => a < b ? a : b);
@@ -34,14 +40,21 @@ class VitalsChart extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: SghiTheme.tealSoft,
+        color: SghiTheme.tealSoftOf(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: SghiTheme.border),
+        border: Border.all(color: SghiTheme.borderOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: SghiTheme.inkOf(context),
+            ),
+          ),
           const SizedBox(height: 8),
           SizedBox(
             height: 80,
@@ -54,8 +67,8 @@ class VitalsChart extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(labels.first, style: const TextStyle(fontSize: 10, color: SghiTheme.inkMuted)),
-                Text(labels.last, style: const TextStyle(fontSize: 10, color: SghiTheme.inkMuted)),
+                Text(labels.first, style: TextStyle(fontSize: 10, color: SghiTheme.inkMutedOf(context))),
+                Text(labels.last, style: TextStyle(fontSize: 10, color: SghiTheme.inkMutedOf(context))),
               ],
             ),
         ],

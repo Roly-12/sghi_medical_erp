@@ -1,9 +1,10 @@
 import csv
 import io
+import logging
 
 from ninja import NinjaAPI, Schema, Status
+from ninja.errors import HttpError
 from pydantic import validator
-import re
 from .medecins_schemas import MedecinUpdateSchema
 from datetime import datetime, timedelta  # noqa: F401
 from typing import List, Optional
@@ -27,8 +28,9 @@ from clinical.models import (
     Lit,
     Hospitalisation,
     ParametresSite,
+    PhotoProfil,
 )
-from sghi.jwt_auth import create_access_token, create_refresh_token
+from clinical.patient_settings_api import router as patient_settings_router
 from sghi.ninja_auth import GlobalAPIAuth
 from sghi.utils.exporters import (
     HospitalisationExporter,
@@ -36,6 +38,8 @@ from sghi.utils.exporters import (
     LaboratoryExporter,
     BillingExporter,
 )
+
+logger = logging.getLogger(__name__)
 
 api = NinjaAPI(
     title="SGHI Medical ERP API",
@@ -70,7 +74,7 @@ class PatientOut(Schema):
     nom: str
     prenom: str
     telephone: str
-    email: str
+    email: Optional[str] = None
     version: int
 
 
@@ -249,6 +253,18 @@ class MFAVerifySchema(Schema):
     code: str
 
 
+class RefreshTokenIn(Schema):
+    refresh_token: str
+
+
+class SyncPushIn(Schema):
+    action: Optional[str] = None
+    token: Optional[str] = None
+    platform: Optional[str] = "android"
+    entity: Optional[str] = None
+    data: Optional[dict] = None
+
+
 # ========== AUTHENTIFICATION ENDPOINTS ==========
 
 
@@ -324,12 +340,28 @@ def _complete_login_response(request, user):
 )
 def login_view(request, payload: LoginSchema):
     from sghi.security import generer_code_mfa, envoyer_code_mfa
+    from sghi.brute_force_protection import (
+        check_login_lockout,
+        record_login_failure,
+        clear_login_attempts,
+        lockout_message,
+    )
+
+    username = payload.username.strip()
+    locked, retry = check_login_lockout(username)
+    if locked:
+        raise HttpError(429, lockout_message(retry, "ce compte"))
 
     user = authenticate(
-        request, username=payload.username.strip(), password=payload.password
+        request, username=username, password=payload.password
     )
     if not user:
+        locked, retry = record_login_failure(username)
+        if locked:
+            raise HttpError(429, lockout_message(retry, "ce compte"))
         return 401, {"success": False, "error": "Identifiants invalides"}
+
+    clear_login_attempts(username)
 
     role = _user_role(user)
 
@@ -389,15 +421,31 @@ def login_view(request, payload: LoginSchema):
 
 
 @api.post("/refresh-token", auth=None)
-def refresh_token_view(request, payload: dict):
+def refresh_token_view(request, payload: RefreshTokenIn):
     from sghi.jwt_auth import rotate_refresh_token
+    from sghi.brute_force_protection import (
+        get_client_ip,
+        record_refresh_failure,
+        clear_refresh_attempts,
+        lockout_message,
+        is_identity_locked,
+    )
 
-    token = payload.get("refresh_token")
+    ip = get_client_ip(request)
+    locked, retry = is_identity_locked("refresh", ip)
+    if locked:
+        raise HttpError(429, lockout_message(retry, "le renouvellement de session"))
+
+    token = payload.refresh_token
     if not token:
         return {"success": False, "error": "refresh_token requis"}
     rotated = rotate_refresh_token(token)
     if not rotated:
+        locked, retry = record_refresh_failure(ip)
+        if locked:
+            raise HttpError(429, lockout_message(retry, "le renouvellement de session"))
         return {"success": False, "error": "Token invalide ou expiré"}
+    clear_refresh_attempts(ip)
     access, refresh = rotated
     return {"success": True, "access_token": access, "refresh_token": refresh}
 
@@ -483,8 +531,13 @@ def get_patients(request, page: int = 1, page_size: int = 25):
     if status:
         return status, body
     from sghi.pagination import paginate_queryset
+    from clinical.role_sync import STAFF_ROLE_CODES
 
-    qs = Patient.objects.all().order_by("-created_at")
+    qs = (
+        Patient.objects.select_related('user', 'user__role')
+        .exclude(user__role__role__in=STAFF_ROLE_CODES)
+        .order_by("-created_at")
+    )
     p = paginate_queryset(qs, page, page_size)
     p["items"] = [
         {
@@ -586,18 +639,18 @@ def update_patient(
             "error": "Conflit de version — rechargement requis",
             "current_version": patient.version,
         }
-    email = payload.email.strip().lower() if payload.email else None
+    email = payload.email.strip().lower() if payload.email and payload.email.strip() else None
     if email:
         from django.contrib.auth.models import User
 
         if Patient.objects.filter(email__iexact=email).exclude(id=patient_id).exists():
-            return {"success": False, "error": "Cet email est déjà utilisé"}
+            return 400, {"success": False, "error": "Cet email est déjà utilisé"}
         if (
             User.objects.filter(email__iexact=email)
             .exclude(id=patient.user_id)
             .exists()
         ):
-            return {"success": False, "error": "Cet email est déjà utilisé"}
+            return 400, {"success": False, "error": "Cet email est déjà utilisé"}
     patient.nom = payload.nom
     patient.prenom = payload.prenom
     patient.telephone = payload.telephone
@@ -644,7 +697,7 @@ def get_medecins(request):
     if status:
         return status, body
     
-    medecins = Medecin.objects.select_related('user').all()
+    medecins = Medecin.objects.select_related('user').all().order_by('user__last_name', 'user__first_name')
     
     return [{
         "id": m.id,
@@ -946,23 +999,27 @@ def liberer_lit(request, lit_id: int):
 
 
 # ========== ENDPOINTS HOSPITALISATIONS ==========
-@api.get("/hospitalisations", response=List[HospitalisationOut])
+@api.get("/hospitalisations")
 def get_hospitalisations(
-    request, service_id: Optional[int] = None, statut: Optional[str] = None
+    request, service_id: Optional[int] = None, statut: Optional[str] = None,
+    page: int = 1, page_size: int = 25
 ):
     from sghi.api_auth import require_staff
+    from sghi.pagination import paginate_queryset
 
     _, status, body = require_staff(request)
     if status:
         return status, body
     hospits = Hospitalisation.objects.select_related(
         "patient", "lit__chambre__service", "medecin_referent"
-    )
+    ).order_by("-date_entree")
     if service_id:
         hospits = hospits.filter(lit__chambre__service_id=service_id)
     if statut:
         hospits = hospits.filter(statut=statut)
-    return [
+
+    p = paginate_queryset(hospits, page, page_size)
+    p["items"] = [
         {
             "id": h.id,
             "patient": f"{h.patient.nom} {h.patient.prenom}",
@@ -970,12 +1027,13 @@ def get_hospitalisations(
             "lit": f"Lit {h.lit.numero} - {h.lit.chambre.service.nom}",
             "lit_id": h.lit.id,
             "medecin": f"Dr {h.medecin_referent.user.last_name}",
-            "date_entree": h.date_entree,
+            "date_entree": h.date_entree.isoformat(),
             "motif": h.motif,
             "statut": h.statut,
         }
-        for h in hospits
+        for h in p["items"]
     ]
+    return p
 
 
 @api.get("/hospitalisations/actives", response=List[HospitalisationOut])
@@ -1271,30 +1329,64 @@ def export_produits_pharmacie(
     return response
 
 
-@api.get("/pharmacy/produits", response=List[ProduitOut])
-def get_produits(request):
+@api.get("/pharmacy/produits")
+def get_produits(request, page: int = 1, page_size: int = 25):
     from sghi.api_auth import require_staff
 
     _, status, body = require_staff(request)
     if status:
         return status, body
     from pharmacy.models import ProduitPharmaceutique
+    from sghi.pagination import paginate_queryset
 
-    produits = ProduitPharmaceutique.objects.filter(est_actif=True)
-    return [
+    produits = ProduitPharmaceutique.objects.filter(est_actif=True).order_by("nom")
+    p = paginate_queryset(produits, page, page_size)
+    p["items"] = [
         {
-            "id": p.id,
-            "code": p.code,
-            "nom": p.nom,
-            "categorie": p.categorie,
-            "quantite_stock": p.quantite_stock,
-            "seuil_alerte": p.seuil_alerte,
-            "est_critique": p.est_critique(),
-            "est_perime": p.est_perime(),
-            "prix_vente": float(p.prix_vente),
+            "id": x.id,
+            "code": x.code,
+            "nom": x.nom,
+            "categorie": x.categorie,
+            "quantite_stock": x.quantite_stock,
+            "seuil_alerte": x.seuil_alerte,
+            "prix_achat": float(x.prix_achat),
+            "prix_vente": float(x.prix_vente),
+            "date_peremption": x.date_peremption.isoformat(),
+            "lot": x.lot,
+            "est_actif": x.est_actif,
+            "necessite_ordonnance": x.necessite_ordonnance,
+            "est_critique": x.est_critique(),
+            "est_perime": x.est_perime(),
         }
-        for p in produits
+        for x in p["items"]
     ]
+    return p
+
+
+@api.get("/pharmacy/produits/stats")
+def get_produits_stats(request):
+    """Statistiques globales d'inventaire calculées côté base de données,
+    pour éviter de charger toute la table produits côté client."""
+    from sghi.api_auth import require_staff
+
+    _, status, body = require_staff(request)
+    if status:
+        return status, body
+    from pharmacy.models import ProduitPharmaceutique
+    from django.db.models import F, Sum
+    from datetime import date
+
+    qs = ProduitPharmaceutique.objects.filter(est_actif=True)
+    total = qs.count()
+    critiques = qs.filter(quantite_stock__lte=F("seuil_alerte")).count()
+    perimes = qs.filter(date_peremption__lt=date.today()).count()
+    valeur = qs.aggregate(v=Sum(F("quantite_stock") * F("prix_vente")))["v"] or 0
+    return {
+        "total": total,
+        "critiques": critiques,
+        "perimes": perimes,
+        "valeur": float(valeur),
+    }
 
 
 @api.get("/pharmacy/produits/critiques", response=List[ProduitOut])
@@ -1354,6 +1446,64 @@ def create_produit(request, payload: ProduitSchema):
         necessite_ordonnance=payload.necessite_ordonnance,
     )
     return {"id": produit.id, "success": True}
+
+
+@api.put("/pharmacy/produits/{produit_id}")
+def update_produit(request, produit_id: int, payload: ProduitSchema):
+    """Met à jour un produit pharmaceutique existant. Cette route était appelée
+    par le frontend (modifier un produit dans l'inventaire) mais n'existait pas
+    encore — seul un POST de création existait."""
+    from sghi.api_auth import require_staff
+
+    _, status, body = require_staff(request)
+    if status:
+        return status, body
+    from pharmacy.models import ProduitPharmaceutique, Fournisseur
+    from datetime import datetime
+
+    produit = get_object_or_404(ProduitPharmaceutique, id=produit_id)
+
+    fournisseur = None
+    if payload.fournisseur_id:
+        fournisseur = get_object_or_404(Fournisseur, id=payload.fournisseur_id)
+
+    produit.code = payload.code
+    produit.nom = payload.nom
+    produit.categorie = payload.categorie
+    produit.unite = payload.unite
+    produit.quantite_stock = payload.quantite_stock
+    produit.seuil_alerte = payload.seuil_alerte
+    produit.prix_achat = payload.prix_achat
+    produit.prix_vente = payload.prix_vente
+    produit.lot = payload.lot
+    produit.date_fabrication = datetime.strptime(payload.date_fabrication, "%Y-%m-%d").date()
+    produit.date_peremption = datetime.strptime(payload.date_peremption, "%Y-%m-%d").date()
+    produit.fournisseur = fournisseur
+    produit.necessite_ordonnance = payload.necessite_ordonnance
+    produit.save()
+
+    return {"id": produit.id, "success": True}
+
+
+@api.delete("/pharmacy/produits/{produit_id}")
+def delete_produit(request, produit_id: int):
+    """Supprime (désactive) un produit pharmaceutique. Route appelée par le
+    frontend mais absente jusqu'ici — voir update_produit ci-dessus pour le
+    même constat sur la modification."""
+    from sghi.api_auth import require_staff
+
+    _, status, body = require_staff(request)
+    if status:
+        return status, body
+    from pharmacy.models import ProduitPharmaceutique
+
+    produit = get_object_or_404(ProduitPharmaceutique, id=produit_id)
+    # Désactivation plutôt que suppression physique : un produit peut déjà être
+    # référencé par des mouvements de stock ou des lignes de commande passées,
+    # qu'on ne veut pas perdre/casser par une suppression en cascade.
+    produit.est_actif = False
+    produit.save(update_fields=["est_actif"])
+    return {"success": True}
 
 
 @api.post("/pharmacy/mouvement")
@@ -1496,7 +1646,7 @@ try:
 
     api.add_router("/billing/", billing_router)
 except ImportError as e:
-    print(f"Billing router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Billing router : %s", e)
 
 # ========== LABORATORY ENDPOINTS ==========
 try:
@@ -1505,7 +1655,7 @@ try:
     api.add_router("/laboratory/", laboratory_router)
     api.add_router("/laboratoire/", laboratory_router, url_name_prefix="fr_")
 except ImportError as e:
-    print(f"Laboratory router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Laboratory router : %s", e)
 
 # ========== CLINICAL PRESCRIPTIONS ==========
 try:
@@ -1513,7 +1663,7 @@ try:
 
     api.add_router("/clinical/", prescriptions_router)
 except ImportError as e:
-    print(f"Prescriptions router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Prescriptions router : %s", e)
 
 # ========== RH ENDPOINTS ==========
 try:
@@ -1521,7 +1671,7 @@ try:
 
     api.add_router("/rh/", rh_router)
 except ImportError as e:
-    print(f"RH router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — RH router : %s", e)
 
 # ========== INSCRIPTION PATIENT ==========
 try:
@@ -1529,56 +1679,63 @@ try:
 
     api.add_router("/", register_router)
 except ImportError as e:
-    print(f"Register router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Register router : %s", e)
+
+try:
+    from clinical.setup_api import router as setup_router
+
+    api.add_router("/", setup_router)
+except ImportError as e:
+    logger.error("ROUTEUR NON CHARGÉ — Setup router : %s", e)
 
 try:
     from clinical.public_api import router as public_router
 
     api.add_router("/public/", public_router)
 except ImportError as e:
-    print(f"Public API router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Public API router : %s", e)
 
 try:
     from clinical.consultation_api import router as consultation_router
 
     api.add_router("/consultations/", consultation_router)
 except ImportError as e:
-    print(f"Consultation router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Consultation router : %s", e)
 
 try:
     from clinical.infirmerie_api import router as infirmerie_router
 
     api.add_router("/infirmerie/", infirmerie_router)
 except ImportError as e:
-    print(f"Infirmerie router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Infirmerie router : %s", e)
 
 try:
     from clinical.agenda_api import router as agenda_router
 
     api.add_router("/agenda/", agenda_router)
 except ImportError as e:
-    print(f"Agenda router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Agenda router : %s", e)
 
 try:
     from clinical.pharmacy_orders_api import router as pharmacy_orders_router
 
     api.add_router("/pharmacy/", pharmacy_orders_router)
 except ImportError as e:
-    print(f"Pharmacy orders router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Pharmacy orders router : %s", e)
 
 try:
     from clinical.mobile_api import router as mobile_router
 
     api.add_router("/mobile/", mobile_router)
 except ImportError as e:
-    print(f"Mobile router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Mobile router : %s", e)
 
 try:
     from clinical.fhir_api import router as fhir_router
 
     api.add_router("/fhir/", fhir_router)
 except ImportError as e:
-    print(f"FHIR router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — FHIR router : %s", e)
 
 try:
     from clinical.hl7_api import router as hl7_router
@@ -1590,14 +1747,14 @@ try:
     api.add_router("/admin/", admin_users_router)
     api.add_router("/auth/", password_router)
 except ImportError as e:
-    print(f"HL7 router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — HL7 router : %s", e)
 
 # ========== STATISTIQUES ==========
 try:
     from clinical.statistics_api import router as statistics_router
     api.add_router("/statistiques/", statistics_router)
 except ImportError as e:
-    print(f"Statistics router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Statistics router : %s", e)
 
 
 # ========== DASHBOARD STATS ==========
@@ -1612,14 +1769,6 @@ def get_dashboard_stats(request):
 
     user = get_request_user(request)
     role = get_user_role(user) if user else None
-
-    from django.core.cache import cache
-    from django.conf import settings as djsettings
-
-    cache_key = f"dashboard_stats:{role}:{getattr(user, 'id', 'anon')}"
-    cached = cache.get(cache_key)
-    if cached:
-        return cached
 
     from clinical.models import Patient, Lit, Hospitalisation
     from pharmacy.models import ProduitPharmaceutique
@@ -1680,14 +1829,8 @@ def get_dashboard_stats(request):
         "produits_critiques": produits_critiques,
         "factures_payees": factures_payees,
         "examens_en_attente": examens_attente,
-        "cached": False,
         "role": role,
     }
-    cache.set(
-        cache_key,
-        {**data, "cached": True},
-        getattr(djsettings, "DASHBOARD_CACHE_SECONDS", 60),
-    )
     return data
 
 
@@ -1697,10 +1840,15 @@ def send_mfa_code(request, payload: MFASendSchema):
     from django.contrib.auth.models import User
     from sghi.security import generer_code_mfa, envoyer_code_mfa
     from sghi.mfa_store import normalize_email, store_pending_login, get_pending_user_id
+    from sghi.brute_force_protection import check_mfa_lockout, lockout_message
 
     email = normalize_email(payload.email)
     if not email:
         return {"success": False, "error": "Email requis"}
+
+    locked, retry = check_mfa_lockout(email)
+    if locked:
+        raise HttpError(429, lockout_message(retry, "l'envoi de code MFA"))
 
     user = User.objects.filter(email__iexact=email).first()
     if not user:
@@ -1719,11 +1867,21 @@ def verify_mfa(request, payload: MFAVerifySchema):
     from django.contrib.auth.models import User
     from sghi.security import verifier_code_mfa
     from sghi.mfa_store import normalize_email, verify_and_consume_pending
+    from sghi.brute_force_protection import (
+        check_mfa_lockout,
+        record_mfa_failure,
+        clear_mfa_attempts,
+        lockout_message,
+    )
 
     email = normalize_email(payload.email)
     code = (payload.code or "").strip()
     if not email or not code:
         return 401, {"success": False, "error": "Email et code requis"}
+
+    locked, retry = check_mfa_lockout(email)
+    if locked:
+        raise HttpError(429, lockout_message(retry, "la vérification MFA"))
 
     user_id, err = verify_and_consume_pending(email, code)
     user = None
@@ -1732,7 +1890,11 @@ def verify_mfa(request, payload: MFAVerifySchema):
     elif verifier_code_mfa(email, code):
         user = User.objects.filter(email__iexact=email).first()
     if not user:
+        locked, retry = record_mfa_failure(email)
+        if locked:
+            raise HttpError(429, lockout_message(retry, "la vérification MFA"))
         return 401, {"success": False, "error": err or "Code invalide ou expiré"}
+    clear_mfa_attempts(email)
     django_login(request, user)
     return _complete_login_response(request, user)
 
@@ -1782,13 +1944,10 @@ def get_reports_summary(request):
     }
 
 
-@api.get("/notifications")
-def get_notifications(request):
-    from sghi.api_auth import require_staff
-
-    _, status, body = require_staff(request)
-    if status:
-        return status, body
+def _compute_notifications():
+    """Calcule les alertes opérationnelles (stock, occupation des lits, examens en
+    attente). Extrait en fonction réutilisable par /notifications ET par le flux SSE,
+    pour ne pas dupliquer la même logique deux fois."""
     from pharmacy.models import ProduitPharmaceutique
     from clinical.models import Lit
     from laboratory.models import Examen
@@ -1829,6 +1988,16 @@ def get_notifications(request):
     return notifs
 
 
+@api.get("/notifications")
+def get_notifications(request):
+    from sghi.api_auth import require_staff
+
+    _, status, body = require_staff(request)
+    if status:
+        return status, body
+    return _compute_notifications()
+
+
 @api.get("/audit-logs")
 def get_audit_logs(request, limit: int = 100):
     from sghi.api_auth import require_roles
@@ -1836,7 +2005,7 @@ def get_audit_logs(request, limit: int = 100):
 
     user, status, body = require_roles(request, "SUPER_ADMIN", "ADMIN")
     if status:
-        return body
+        return status, body
 
     logs = AuditLog.objects.select_related("user").all()[:limit]
     return [
@@ -1856,42 +2025,37 @@ def get_audit_logs(request, limit: int = 100):
 
 
 @api.post("/sync/push")
-def sync_push(request, payload: dict):
+def sync_push(request, payload: SyncPushIn):
     """Sync offline mobile + enregistrement token push FCM."""
     from clinical.extended_models import PushDeviceToken
     from sghi.api_auth import get_request_user
 
-    if payload.get("action") == "register_token":
+    if payload.action == "register_token":
         user = get_request_user(request)
         if not user:
             return 401, {"success": False, "error": "Authentification requise"}
-        token = payload.get("token")
+        token = payload.token
         if not token:
             return {"success": False, "error": "Token requis"}
         PushDeviceToken.objects.update_or_create(
             token=token,
             defaults={
                 "user": user,
-                "platform": payload.get("platform", "android"),
+                "platform": payload.platform or "android",
                 "actif": True,
             },
         )
         return {"success": True, "message": "Token push enregistré"}
 
-    entity = payload.get("entity")
-    data = payload.get("data", {})
+    entity = payload.entity
+    data = payload.data or {}
     if entity == "patient":
-        email = data.get("email", "").strip().lower() if data.get("email") else None
-        if email and Patient.objects.filter(email__iexact=email).exists():
-            return {"success": False, "error": "Email déjà utilisé"}
-        patient = Patient.objects.create(
-            uuid=uuid4(),
-            nom=data.get("nom", ""),
-            prenom=data.get("prenom", ""),
-            telephone=data.get("telephone", ""),
-            email=email,
+        from ninja.errors import HttpError
+
+        raise HttpError(
+            400,
+            "Utilisez POST /api/v1/register/patient pour créer un compte patient.",
         )
-        return {"success": True, "id": patient.id}
     return {"success": False, "error": "Entité non supportée"}
 
 
@@ -1953,7 +2117,7 @@ def export_factures(request):
     return BillingExporter.export_factures(queryset)
 
 
-# pagination
+# pagination — consultations : voir clinical/consultation_api.py (router /consultations/)
 
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger  # noqa: E402
 
@@ -1963,62 +2127,17 @@ class PaginationSchema(Schema):
     page_size: int = 20
 
 
-@api.get("/consultations")
-def get_consultations(
-    request, service_id: Optional[int] = None, page: int = 1, page_size: int = 20
-):
-    """
-    Consultations par service avec pagination (100% ORM)
-    """
-    from clinical.models import Consultation
-
-    consultations = Consultation.objects.select_related(
-        "patient", "medecin", "service"
-    ).all()
-
-    # Filtrage par service
-    if service_id:
-        consultations = consultations.filter(service_id=service_id)
-
-    # Pagination ORM pur
-    paginator = Paginator(consultations, page_size)
-
-    try:
-        page_obj = paginator.page(page)
-    except PageNotAnInteger:
-        page_obj = paginator.page(1)
-    except EmptyPage:
-        page_obj = paginator.page(paginator.num_pages)
-
-    return {
-        "data": [
-            {
-                "id": c.id,
-                "patient": f"{c.patient.nom} {c.patient.prenom}",
-                "medecin": f"Dr {c.medecin.user.last_name}",
-                "service": c.service.nom,
-                "diagnostic": c.diagnostic,
-                "date_consultation": c.date_consultation,
-            }
-            for c in page_obj
-        ],
-        "pagination": {
-            "current_page": page_obj.number,
-            "total_pages": paginator.num_pages,
-            "total_items": paginator.count,
-            "has_next": page_obj.has_next(),
-            "has_previous": page_obj.has_previous(),
-        },
-    }
-
-
 # ========== LABORANTIN ENDPOINTS ==========
 try:
     from clinical.laborantin_api import router as laborantin_router
 
     api.add_router("/laborantin/", laborantin_router)
 except ImportError as e:
-    print(f"Laborantin router non disponible: {e}")
+    logger.error("ROUTEUR NON CHARGÉ — Laborantin router : %s", e)
+
+
+# ========== PARAMÈTRES PATIENT (compte mobile money) ==========
+api.add_router("/", patient_settings_router)
 
 
 # ========== IA ASSISTANT ENDPOINTS ==========
@@ -2078,26 +2197,6 @@ def rendez_vous_prioritaires(request):
 
     return prioriser_rendez_vous(resultats)
 
-@api.post("/profile/photo")
-def upload_profile_photo(request):
-    from sghi.api_auth import get_request_user
-    user = get_request_user(request)
-    if not user:
-        return {"success": False, "error": "Non authentifié"}
-    
-    photo = request.FILES.get('photo')
-    if not photo:
-        return {"success": False, "error": "Fichier photo requis"}
-    
-    # Sauvegarder dans le modèle Patient ou User
-    from clinical.models import Patient
-    patient = Patient.objects.filter(user=user).first()
-    if patient:
-        patient.photo = photo
-        patient.save()
-        return {"success": True, "photo_url": patient.photo.url}
-    return {"success": False, "error": "Patient non trouvé"}
-
 # ========== PROFIL UTILISATEUR ==========
 
 @api.get("/profile")
@@ -2137,45 +2236,89 @@ def get_profile(request):
     return profile
 
 
+class ProfileUpdateIn(Schema):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    nom: Optional[str] = None
+    prenom: Optional[str] = None
+    telephone: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    password: Optional[str] = None
+
+
 @api.put("/profile")
-def update_profile(request, payload: dict):
+def update_profile(request, payload: ProfileUpdateIn):
     """Mettre à jour le profil de l'utilisateur"""
-    from sghi.api_auth import get_request_user, get_user_role
-    from clinical.models import Patient, Medecin
-    
+    from django.contrib.auth.models import User
+    from clinical.models import Patient
+    from sghi.api_auth import get_request_user, get_user_role, audit_entity_change
+
     user = get_request_user(request)
     if not user:
-        return {"success": False, "error": "Non authentifié"}
-    
+        return 400, {"success": False, "error": "Non authentifié"}
+
     role = get_user_role(user)
-    
-    # Mettre à jour l'utilisateur
-    if payload.get('email'):
-        user.email = payload['email']
-    if payload.get('first_name'):
-        user.first_name = payload['first_name']
-    if payload.get('last_name'):
-        user.last_name = payload['last_name']
+
+    first_name = payload.first_name or payload.prenom
+    last_name = payload.last_name or payload.nom
+    nom = payload.nom or last_name
+    prenom = payload.prenom or first_name
+    telephone = payload.telephone or payload.phone
+    new_email = (payload.email or '').strip().lower() or None
+
+    if new_email:
+        if User.objects.filter(email__iexact=new_email).exclude(id=user.id).exists():
+            return 400, {"success": False, "error": "Cet email est déjà utilisé"}
+        if Patient.objects.filter(email__iexact=new_email).exclude(user_id=user.id).exists():
+            return 400, {"success": False, "error": "Cet email est déjà utilisé"}
+
+    if new_email:
+        user.email = new_email
+    if first_name:
+        user.first_name = first_name
+    if last_name:
+        user.last_name = last_name
+    if payload.password:
+        user.set_password(payload.password)
     user.save()
-    
-    # Mettre à jour le patient
-    if role == 'PATIENT' or hasattr(user, 'patient_profile'):
+
+    # Mettre à jour le patient (rôle PATIENT uniquement)
+    if role == 'PATIENT':
         patient = getattr(user, 'patient_profile', None)
         if patient:
-            if payload.get('nom'):
-                patient.nom = payload['nom']
-            if payload.get('prenom'):
-                patient.prenom = payload['prenom']
-            if payload.get('telephone'):
-                patient.telephone = payload['telephone']
+            old = {
+                "nom": patient.nom,
+                "prenom": patient.prenom,
+                "telephone": patient.telephone,
+                "email": patient.email,
+            }
+            if nom:
+                patient.nom = nom
+            if prenom:
+                patient.prenom = prenom
+            if telephone:
+                patient.telephone = telephone
+            if new_email is not None:
+                patient.email = new_email
             patient.save()
-    
+            try:
+                audit_entity_change(
+                    user, "PROFIL_PATIENT_MODIFIE", "Patient", patient.id,
+                    old, {"nom": patient.nom, "prenom": patient.prenom, "telephone": patient.telephone, "email": patient.email},
+                    request,
+                )
+            except Exception:
+                pass
+
     # Mettre à jour le médecin
-    if hasattr(user, 'medecin_profile'):
-        medecin = user.medecin_profile
+    elif role == 'MEDECIN':
+        medecin = getattr(user, 'medecin_profile', None)
         if medecin:
-            if payload.get('telephone'):
-                medecin.telephone = payload['telephone']
+            if telephone:
+                medecin.telephone = telephone
+            if new_email:
+                medecin.email = new_email
             medecin.save()
     
     return {"success": True, "message": "Profil mis à jour"}
@@ -2185,7 +2328,6 @@ def update_profile(request, payload: dict):
 def upload_profile_photo(request):
     """Upload de la photo de profil pour TOUS les rôles"""
     from sghi.api_auth import get_request_user, get_user_role
-    from clinical.models import Patient, Medecin, PhotoProfil
     
     user = get_request_user(request)
     if not user:
@@ -2213,7 +2355,7 @@ def upload_profile_photo(request):
             if patient.photo:
                 try:
                     patient.photo.delete(save=False)
-                except:
+                except Exception:
                     pass
             patient.photo = photo
             patient.save()
@@ -2231,7 +2373,7 @@ def upload_profile_photo(request):
             if medecin.photo:
                 try:
                     medecin.photo.delete(save=False)
-                except:
+                except Exception:
                     pass
             medecin.photo = photo
             medecin.save()
@@ -2249,7 +2391,7 @@ def upload_profile_photo(request):
         if photo_profil.photo:
             try:
                 photo_profil.photo.delete(save=False)
-            except:  # noqa: E722
+            except Exception:  # noqa: E722
                 pass
         photo_profil.photo = photo
         photo_profil.save()
@@ -2313,7 +2455,10 @@ def get_current_user(request):
             photo_profil = PhotoProfil.objects.filter(user=user).first()
             if photo_profil and photo_profil.photo:
                 data["photo"] = photo_profil.photo.url
-        except:
-            pass
-    
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(
+                '/me: échec récupération URL photo profil pour user=%s (%s)', user.id, e
+            )
+
     return data

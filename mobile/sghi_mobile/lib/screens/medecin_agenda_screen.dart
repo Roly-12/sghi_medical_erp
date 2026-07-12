@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/sse_service.dart';
+import '../utils/parse_id.dart';
 import '../widgets/app_scaffold.dart';
 
+/// Agenda médecin — parité `AppointmentsStaff.vue` (confirmer, attente, décaler, terminer, annuler).
 class MedecinAgendaScreen extends StatefulWidget {
   const MedecinAgendaScreen({super.key});
 
@@ -10,31 +13,99 @@ class MedecinAgendaScreen extends StatefulWidget {
 }
 
 class _MedecinAgendaScreenState extends State<MedecinAgendaScreen> {
-  final _apiService = ApiService();
+  final _api = ApiService();
+  final _sse = SseService();
 
-  List<dynamic> _appointments = [];
-  bool _isLoading = true;
+  List<Map<String, dynamic>> _appointments = [];
+  bool _loading = true;
   String _selectedFilter = 'Tous';
+  int? _busyId;
+  Map<String, dynamic>? _decaleTarget;
+  DateTime _nouvelleDate = DateTime.now().add(const Duration(days: 1));
 
   @override
   void initState() {
     super.initState();
     _loadAppointments();
+    _sse.connect();
+    _sse.events.listen((e) {
+      if (mounted && e.type == 'rdv') _loadAppointments();
+    });
+  }
+
+  @override
+  void dispose() {
+    _sse.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAppointments() async {
-    setState(() => _isLoading = true);
+    setState(() => _loading = true);
     try {
-      final appointments = await _apiService.getStaffRendezVous(
+      _appointments = await _api.getStaffRendezVous(
         statut: _selectedFilter == 'Tous' ? null : _selectedFilter,
       );
-      setState(() {
-        _appointments = appointments;
-      });
-    } catch (e) {
-      setState(() {});
+    } catch (_) {
+      _appointments = [];
     }
-    setState(() => _isLoading = false);
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _action(int id, String action) async {
+    setState(() => _busyId = id);
+    try {
+      await _api.staffRdvAction(id, action);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('RDV ${ _labelAction(action)}')),
+      );
+      await _loadAppointments();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Action impossible')),
+        );
+      }
+    }
+    if (mounted) setState(() => _busyId = null);
+  }
+
+  String _labelAction(String a) {
+    switch (a) {
+      case 'confirmer':
+        return 'confirmé';
+      case 'annuler':
+        return 'annulé';
+      case 'terminer':
+        return 'terminé';
+      case 'attente':
+        return 'mis en attente';
+      default:
+        return a;
+    }
+  }
+
+  Future<void> _submitDecale() async {
+    if (_decaleTarget == null) return;
+    final id = parseIdOrThrow(_decaleTarget!['id']);
+    setState(() => _busyId = id);
+    try {
+      final iso = _nouvelleDate.toIso8601String();
+      await _api.decalerRdv(id, iso);
+      if (!mounted) return;
+      setState(() => _decaleTarget = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('RDV reporté — le patient sera notifié')),
+      );
+      await _loadAppointments();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Report impossible')),
+        );
+      }
+    }
+    if (mounted) setState(() => _busyId = null);
   }
 
   @override
@@ -42,86 +113,182 @@ class _MedecinAgendaScreenState extends State<MedecinAgendaScreen> {
     return AppScaffold(
       title: 'Mon Agenda',
       variant: 'staff',
-      body: Column(
+      body: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children:
-                          [
-                            'Tous',
-                            'DEMANDE',
-                            'CONFIRME',
-                            'ANNULE',
-                            'TERMINE',
-                          ].map((filter) {
-                            final isSelected = _selectedFilter == filter;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: FilterChip(
-                                label: Text(filter),
-                                selected: isSelected,
-                                onSelected: (selected) {
-                                  setState(() => _selectedFilter = filter);
-                                  _loadAppointments();
-                                },
-                                selectedColor: Colors.indigo,
-                              ),
-                            );
-                          }).toList(),
-                    ),
+          Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['Tous', 'DEMANDE', 'CONFIRME', 'ANNULE', 'TERMINE'].map((filter) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          label: Text(filter),
+                          selected: _selectedFilter == filter,
+                          onSelected: (_) {
+                            setState(() => _selectedFilter = filter);
+                            _loadAppointments();
+                          },
+                          selectedColor: Colors.indigo,
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ),
-              ],
-            ),
+              ),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : RefreshIndicator(
+                        onRefresh: _loadAppointments,
+                        child: _appointments.isEmpty
+                            ? ListView(
+                                children: const [
+                                  SizedBox(height: 120),
+                                  Center(child: Text('Aucun rendez-vous')),
+                                ],
+                              )
+                            : ListView.builder(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: _appointments.length,
+                                itemBuilder: (_, i) => _card(_appointments[i]),
+                              ),
+                      ),
+              ),
+            ],
           ),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _appointments.isEmpty
-                ? const Center(child: Text('Aucun rendez-vous'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _appointments.length,
-                    itemBuilder: (context, index) {
-                      final rdv = _appointments[index];
-                      return _appointmentCard(rdv);
-                    },
-                  ),
-          ),
+          if (_decaleTarget != null) _decaleOverlay(),
         ],
       ),
     );
   }
 
-  Widget _appointmentCard(dynamic rdv) => Card(
-    margin: const EdgeInsets.only(bottom: 12),
-    child: ListTile(
-      leading: Icon(
-        _getStatusIcon(rdv['statut']),
-        color: _getStatusColor(rdv['statut']),
-      ),
-      title: Text(rdv['patient'] ?? 'Patient inconnu'),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(rdv['date_heure'] ?? ''),
-          Text(rdv['motif'] ?? '', style: const TextStyle(fontSize: 12)),
-        ],
-      ),
-      trailing: Chip(
-        label: Text(rdv['statut'] ?? ''),
-        backgroundColor: _getStatusColor(rdv['statut']).withValues(alpha: 0.1),
-      ),
-    ),
-  );
+  Widget _card(Map<String, dynamic> rdv) {
+    final id = parseIdOrThrow(rdv['id']);
+    final statut = rdv['statut']?.toString() ?? '';
+    final busy = _busyId == id;
+    final closed = statut == 'ANNULE' || statut == 'TERMINE';
 
-  IconData _getStatusIcon(String? statut) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(_statusIcon(statut), color: _statusColor(statut)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(rdv['patient']?.toString() ?? 'Patient', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(rdv['date_heure']?.toString() ?? ''),
+                      Text('${rdv['medecin'] ?? ''} — ${rdv['motif'] ?? ''}', style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                ),
+                Chip(label: Text(statut), visualDensity: VisualDensity.compact),
+              ],
+            ),
+            if (!closed) ...[
+              const Divider(),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (statut != 'CONFIRME')
+                    _btn('Confirmer', Colors.green, busy, () => _action(id, 'confirmer')),
+                  if (statut != 'DEMANDE')
+                    _btn('En attente', Colors.amber, busy, () => _action(id, 'attente')),
+                  _btn('Décaler', Colors.blue, busy, () {
+                    setState(() {
+                      _decaleTarget = rdv;
+                      _nouvelleDate = DateTime.now().add(const Duration(days: 1));
+                    });
+                  }),
+                  if (statut == 'CONFIRME')
+                    _btn('Terminer', Colors.grey, busy, () => _action(id, 'terminer')),
+                  _btn('Annuler', Colors.red, busy, () => _action(id, 'annuler')),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _btn(String label, Color color, bool busy, VoidCallback onTap) {
+    return FilledButton.tonal(
+      onPressed: busy ? null : onTap,
+      style: FilledButton.styleFrom(foregroundColor: color),
+      child: Text(label),
+    );
+  }
+
+  Widget _decaleOverlay() {
+    final rdv = _decaleTarget!;
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black54,
+        child: Center(
+          child: Card(
+            margin: const EdgeInsets.all(24),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Reporter le rendez-vous', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text('${rdv['patient']} — ${rdv['medecin']}', style: const TextStyle(color: Colors.grey)),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    title: const Text('Nouvelle date et heure'),
+                    subtitle: Text(_nouvelleDate.toString().substring(0, 16)),
+                    trailing: const Icon(Icons.calendar_today),
+                    onTap: () async {
+                      final d = await showDatePicker(
+                        context: context,
+                        initialDate: _nouvelleDate,
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (d == null || !mounted) return;
+                      final t = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay.fromDateTime(_nouvelleDate),
+                      );
+                      if (t == null || !mounted) return;
+                      setState(() {
+                        _nouvelleDate = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(onPressed: () => setState(() => _decaleTarget = null), child: const Text('Annuler')),
+                      FilledButton(onPressed: _submitDecale, child: const Text('Confirmer')),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _statusIcon(String? statut) {
     switch (statut) {
       case 'DEMANDE':
         return Icons.pending;
@@ -136,7 +303,7 @@ class _MedecinAgendaScreenState extends State<MedecinAgendaScreen> {
     }
   }
 
-  Color _getStatusColor(String? statut) {
+  Color _statusColor(String? statut) {
     switch (statut) {
       case 'DEMANDE':
         return Colors.orange;

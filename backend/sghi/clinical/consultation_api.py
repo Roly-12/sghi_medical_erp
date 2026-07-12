@@ -69,21 +69,27 @@ def list_cim10(request, q: str = ""):
     return list(qs[:100].values("id", "code", "libelle", "chapitre"))
 
 
+class CIM10In(Schema):
+    code: str
+    libelle: str
+    chapitre: str = ""
+
+
 @router.post("/cim10")
 @transaction.atomic
-def create_cim10(request, payload: dict):
+def create_cim10(request, payload: CIM10In):
     _, st, body = require_staff(request)
     if st:
         return st, body
     c = CodeCIM10.objects.create(
-        code=payload["code"],
-        libelle=payload["libelle"],
-        chapitre=payload.get("chapitre", ""),
+        code=payload.code,
+        libelle=payload.libelle,
+        chapitre=payload.chapitre,
     )
     return {"id": c.id, "success": True}
 
 
-@router.get("/consultations", response=List[ConsultationOut])
+@router.get("")
 def list_consultations(
     request,
     patient_id: Optional[int] = None,
@@ -93,13 +99,19 @@ def list_consultations(
     page: int = 1,
     page_size: int = 25,
 ):
-    """Liste des consultations par service avec pagination"""
+    """Liste paginée des consultations — format {items, total, page, pages}."""
+    from sghi.api_auth import require_staff
+    from sghi.pagination import paginate_queryset
+
+    _, st, body = require_staff(request)
+    if st:
+        return st, body
+
     qs = Consultation.objects.select_related(
-        "patient",
-        "medecin__user",
-        "code_cim10",
+        "patient", "medecin__user", "code_cim10",
         "hospitalisation__lit__chambre__service",
-    )
+    ).order_by("-date_consultation")
+
     if patient_id:
         qs = qs.filter(patient_id=patient_id)
     if medecin_id:
@@ -109,12 +121,8 @@ def list_consultations(
     if statut:
         qs = qs.filter(statut=statut)
 
-    # Pagination
-    start = (page - 1) * page_size
-    end = start + page_size
-    qs = qs.order_by("-date_consultation")[start:end]
-
-    return [
+    p = paginate_queryset(qs, page, page_size)
+    p["items"] = [
         {
             "id": c.id,
             "patient": str(c.patient),
@@ -124,11 +132,12 @@ def list_consultations(
             "statut": c.statut,
             "date_consultation": c.date_consultation.isoformat(),
         }
-        for c in qs
+        for c in p["items"]
     ]
+    return p
 
 
-@router.get("/consultations/export")
+@router.get("/export")
 def export_consultations(
     request,
     patient_id: Optional[int] = None,
@@ -197,7 +206,7 @@ def export_consultations(
     return response
 
 
-@router.post("/consultations")
+@router.post("")
 @transaction.atomic
 def create_consultation(request, payload: ConsultationIn):
     _, st, body = require_staff(request)
@@ -223,7 +232,7 @@ def create_consultation(request, payload: ConsultationIn):
     return {"id": c.id, "success": True}
 
 
-@router.post("/consultations/{consultation_id}/cloturer")
+@router.post("/{consultation_id}/cloturer")
 @transaction.atomic
 def cloturer_consultation(request, consultation_id: int):
     _, st, body = require_staff(request)

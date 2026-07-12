@@ -72,7 +72,12 @@ export function notifyInfo(message, duration = 3500) {
 }
 
 // ========== CONFIRMATION (Modal) ==========
-export function confirmAction(options) {
+// confirmAction({ title, message, ... }) ou confirmAction('message', { title, ... })
+export function confirmAction(messageOrOptions, maybeOptions) {
+  const options = typeof messageOrOptions === 'string'
+    ? { ...maybeOptions, message: messageOrOptions }
+    : (messageOrOptions || {})
+
   return new Promise((resolve) => {
     notifyState.confirm = {
       title: options.title || 'Confirmation',

@@ -4,7 +4,7 @@
 
     <div class="grid lg:grid-cols-2 gap-8">
       <div class="space-y-6">
-        <div class="sghi-card p-6">
+        <div class="sghi-card p-4 sm:p-4 sm:p-6">
           <h2 class="font-display text-xl font-bold text-sghi-ink mb-4">Nos coordonnées</h2>
           <ul class="space-y-4 text-sm">
             <li class="flex gap-3">
@@ -36,7 +36,7 @@
           </router-link>
         </div>
 
-        <form class="sghi-card p-6 space-y-4" @submit.prevent="submit">
+        <form class="sghi-card p-4 sm:p-4 sm:p-6 space-y-4" @submit.prevent="submit">
           <h2 class="font-display text-lg font-bold text-sghi-ink">Formulaire de contact</h2>
           <div>
             <label class="text-sm font-medium text-sghi-ink">Votre nom *</label>

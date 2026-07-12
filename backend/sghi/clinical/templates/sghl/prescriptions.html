@@ -29,7 +29,7 @@
       {% if p.statut == 'BROUILLON' %}
       <form method="post">{% csrf_token %}<input type="hidden" name="action" value="valider"/><input type="hidden" name="id" value="{{ p.id }}"/>
         <button class="text-primary text-xs">Valider</button></form>
-      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ p.id }}"/>
+      <form method="post" data-confirm-title="Supprimer cette prescription ?">{% csrf_token %}<input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ p.id }}"/>
         <button class="text-error text-xs">Suppr.</button></form>
       {% endif %}
     </td>

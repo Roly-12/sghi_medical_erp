@@ -1,8 +1,8 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern bg-sghi-cream">
+  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern sghi-app-shell">
     <div class="sghi-card w-full max-w-md p-8 md:p-10">
       <div class="text-center mb-8">
-        <SiteLogo size="xl" variant="light" class="mx-auto mb-4" />
+        <SiteLogo size="xl" class="mx-auto mb-4" />
         <h1 class="font-display text-2xl font-bold text-sghi-ink">Mot de passe oublié</h1>
         <p class="text-sghi-muted text-sm mt-1">Espace patient — réinitialisation par email</p>
       </div>

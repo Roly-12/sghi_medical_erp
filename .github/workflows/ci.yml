@@ -39,6 +39,9 @@ jobs:
           DB_ENGINE: sqlite
           REDIS_URL: redis://localhost:6379/0
         run: pytest clinical/tests.py clinical/tests_extended.py clinical/tests_auth_security.py clinical/tests_hl7_agenda.py billing/tests.py laboratory/tests.py pharmacy/tests.py rh/tests.py -q --tb=short
+      - name: UAT smoke checks
+        run: |
+          bash ../../scripts/run_uat_smoke.sh
 
   frontend:
     runs-on: ubuntu-latest

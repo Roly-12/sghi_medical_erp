@@ -5,7 +5,7 @@
       subtitle="Le Centre Hospitalier Universitaire SGHI — excellence clinique à Brazzaville."
     />
 
-    <section class="sghi-card p-6 md:p-10">
+    <section class="sghi-card p-4 sm:p-4 sm:p-6 md:p-10">
       <h2 class="font-display text-2xl font-bold text-sghi-ink mb-4">Bienvenue chez nous</h2>
       <div class="prose-sghi space-y-4 text-sghi-muted leading-relaxed">
         <p>
@@ -27,14 +27,14 @@
     </section>
 
     <section class="grid md:grid-cols-2 gap-6">
-      <div class="sghi-card p-6">
+      <div class="sghi-card p-4 sm:p-4 sm:p-6">
         <h3 class="font-display font-semibold text-lg text-sghi-ink mb-3">Notre mission</h3>
         <p class="text-sm text-sghi-muted leading-relaxed">
           Soigner, prévenir et accompagner chaque patient avec des protocoles rigoureux, une équipe qualifiée
           et des outils de diagnostic et d'intervention adaptés aux besoins du Congo.
         </p>
       </div>
-      <div class="sghi-card p-6">
+      <div class="sghi-card p-4 sm:p-4 sm:p-6">
         <h3 class="font-display font-semibold text-lg text-sghi-ink mb-3">Notre engagement</h3>
         <ul class="text-sm text-sghi-muted space-y-2">
           <li class="flex gap-2"><span class="material-symbols-outlined text-sghi-teal text-lg">check_circle</span> Services de qualité à des tarifs transparents</li>
@@ -55,7 +55,7 @@
       </div>
     </section>
 
-    <section class="sghi-card p-6 bg-sghi-teal-soft/50 border-sghi-teal/20">
+    <section class="sghi-card p-4 sm:p-4 sm:p-6 bg-sghi-teal-soft/50 border-sghi-teal/20">
       <h3 class="font-display font-semibold text-sghi-ink mb-2">Valeurs au quotidien</h3>
       <p class="text-sm text-sghi-muted">
         Confidentialité, disponibilité, continuité des soins, hygiène et amélioration continue de la qualité —

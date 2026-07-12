@@ -34,7 +34,7 @@
         v-for="card in cards"
         :key="card.to"
         :to="card.to"
-        class="sghi-card sghi-card-hover p-6 group block"
+        class="sghi-card sghi-card-hover p-4 sm:p-6 group block"
       >
         <div class="w-11 h-11 rounded-xl bg-sghi-copper-soft text-sghi-copper flex items-center justify-center mb-4 group-hover:bg-sghi-copper group-hover:text-white transition">
           <span class="material-symbols-outlined">{{ card.icon }}</span>
@@ -48,7 +48,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getPharmacyProducts, getCriticalProducts, getCommandesPharmacie, getPharmacyMovements } from '../api'
+import { getPharmacyProductsStats, getCommandesPharmacie, getPharmacyMovements, formatApiError } from '../api'
+import { notifyError } from '../utils/notify'
 import RoleStatsCharts from '../components/RoleStatsCharts.vue'
 
 const stats = ref({ produits: 0, critiques: 0, commandes: 0, mouvements: 0 })
@@ -64,16 +65,17 @@ const cards = [
 
 onMounted(async () => {
   try {
-    const [produits, critiques, commandes, mouvements] = await Promise.all([
-      getPharmacyProducts(),
-      getCriticalProducts().catch(() => []),
-      getCommandesPharmacie('EN_ATTENTE').catch(() => []),
-      getPharmacyMovements().catch(() => [])
+    const [produitsStats, commandes, mouvements] = await Promise.all([
+      getPharmacyProductsStats(),
+      getCommandesPharmacie('EN_ATTENTE'),
+      getPharmacyMovements(),
     ])
-    stats.value.produits = produits.length || 0
-    stats.value.critiques = critiques.length || 0
+    stats.value.produits = produitsStats?.total || 0
+    stats.value.critiques = produitsStats?.critiques || 0
     stats.value.commandes = commandes.length || 0
     stats.value.mouvements = mouvements.length || 0
-  } catch (e) { console.error('Erreur stats pharmacie:', e) }
+  } catch (e) {
+    notifyError(formatApiError(e, 'Impossible de charger les statistiques pharmacie.'))
+  }
 })
 </script>

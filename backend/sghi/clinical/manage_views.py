@@ -1041,86 +1041,112 @@ def admin_users_view(request):
         })
 
     if request.method == "POST":
+        from django.db.models.deletion import ProtectedError
+        from clinical.role_sync import sync_profiles_for_role, medecin_has_protected_refs
+
         action = request.POST.get("action")
+        try:
+            if action == "create":
+                email = request.POST.get("email").strip().lower()
+                password = request.POST.get("password")
+                role = request.POST.get("role")
 
-        if action == "create":
-            email = request.POST.get("email").strip().lower()
-            password = request.POST.get("password")
-            role = request.POST.get("role")
-
-            if not User.objects.filter(username=email).exists():
-                user = User.objects.create_user(
-                    username=email,
-                    email=email,
-                    password=password,
-                    first_name=request.POST.get("first_name", ""),
-                    last_name=request.POST.get("last_name", ""),
-                )
-                Role.objects.update_or_create(user=user, defaults={"role": role})
-                messages.success(request, f"Utilisateur {email} cree")
-            else:
-                messages.error(request, "Email deja utilise")
-            return redirect("manage:admin_users")
-
-        elif action == "update_role":
-            user_id = int(request.POST.get("user_id"))
-            new_role = request.POST.get("role")
-            user = get_object_or_404(User, id=user_id)
-            Role.objects.update_or_create(user=user, defaults={"role": new_role})
-            messages.success(request, f"Role mis a jour pour {user.username}")
-            return redirect("manage:admin_users")
-
-        elif action == "toggle_active":
-            user_id = int(request.POST.get("user_id"))
-            user = get_object_or_404(User, id=user_id)
-            user.is_active = not user.is_active
-            user.save()
-            messages.success(
-                request, f"Compte {'active' if user.is_active else 'desactive'}"
-            )
-            return redirect("manage:admin_users")
-
-        elif action == "delete":
-            user_id = int(request.POST.get("user_id"))
-            user = get_object_or_404(User, id=user_id)
-            
-            if user == request.user:
-                messages.error(request, "Vous ne pouvez pas supprimer votre propre compte")
+                if not User.objects.filter(username=email).exists():
+                    user = User.objects.create_user(
+                        username=email,
+                        email=email,
+                        password=password,
+                        first_name=request.POST.get("first_name", ""),
+                        last_name=request.POST.get("last_name", ""),
+                    )
+                    Role.objects.update_or_create(user=user, defaults={"role": role})
+                    sync_profiles_for_role(user, role)
+                    messages.success(request, f"Utilisateur {email} cree")
+                else:
+                    messages.error(request, "Email deja utilise")
                 return redirect("manage:admin_users")
-            
-            # Vérifier si l'utilisateur a des données liées
-            has_related_data = False
-            related_info = []
-            
-            if hasattr(user, 'medecin_profile'):
-                medecin = user.medecin_profile
-                hosp_count = Hospitalisation.objects.filter(medecin_referent=medecin).count()
-                rdv_count = RendezVous.objects.filter(medecin=medecin).count()
-                if hosp_count > 0:
-                    has_related_data = True
-                    related_info.append(f'{hosp_count} hospitalisation(s)')
-                if rdv_count > 0:
-                    has_related_data = True
-                    related_info.append(f'{rdv_count} rendez-vous')
-            
-            if has_related_data:
-                # Désactiver au lieu de supprimer
-                user.is_active = False
+
+            elif action == "update_role":
+                user_id = int(request.POST.get("user_id"))
+                new_role = request.POST.get("role")
+                user = get_object_or_404(User, id=user_id)
+
+                current_role = user.role.role if hasattr(user, 'role') else None
+                if current_role == 'MEDECIN' and new_role != 'MEDECIN':
+                    medecin = getattr(user, 'medecin_profile', None)
+                    if medecin and medecin_has_protected_refs(medecin):
+                        messages.error(
+                            request,
+                            "Impossible de changer le rôle : ce médecin a des hospitalisations ou "
+                            "rendez-vous actifs. Désactivez le compte ou réaffectez les dossiers.",
+                        )
+                        return redirect("manage:admin_users")
+
+                Role.objects.update_or_create(user=user, defaults={"role": new_role})
+                sync_err = sync_profiles_for_role(user, new_role)
+                if sync_err:
+                    messages.error(request, sync_err)
+                else:
+                    messages.success(request, f"Role mis a jour pour {user.username}")
+                return redirect("manage:admin_users")
+
+            elif action == "toggle_active":
+                user_id = int(request.POST.get("user_id"))
+                user = get_object_or_404(User, id=user_id)
+                user.is_active = not user.is_active
                 user.save()
-                messages.warning(request, 
-                    f'Compte {user.username} désactivé (données associées : {", ".join(related_info)}). '
-                    f'Réactivez-le depuis la colonne "Actif" si nécessaire.')
-            else:
-                try:
+                messages.success(
+                    request, f"Compte {'active' if user.is_active else 'desactive'}"
+                )
+                return redirect("manage:admin_users")
+
+            elif action == "delete":
+                user_id = int(request.POST.get("user_id"))
+                user = get_object_or_404(User, id=user_id)
+
+                if user == request.user:
+                    messages.error(request, "Vous ne pouvez pas supprimer votre propre compte")
+                    return redirect("manage:admin_users")
+
+                medecin = getattr(user, 'medecin_profile', None)
+                has_related_data = False
+                related_info = []
+
+                if medecin:
+                    hosp_count = Hospitalisation.objects.filter(medecin_referent=medecin).count()
+                    rdv_count = RendezVous.objects.filter(medecin=medecin).count()
+                    if hosp_count > 0:
+                        has_related_data = True
+                        related_info.append(f'{hosp_count} hospitalisation(s)')
+                    if rdv_count > 0:
+                        has_related_data = True
+                        related_info.append(f'{rdv_count} rendez-vous')
+                    if medecin_has_protected_refs(medecin):
+                        has_related_data = True
+
+                if has_related_data:
+                    user.is_active = False
+                    user.save(update_fields=['is_active'])
+                    messages.warning(
+                        request,
+                        f'Compte {user.username} désactivé (données associées : {", ".join(related_info) or "dossiers médicaux"}). '
+                        f'La suppression est impossible tant que des hospitalisations ou rendez-vous existent.',
+                    )
+                else:
                     if hasattr(user, 'role'):
                         user.role.delete()
-                    if hasattr(user, 'medecin_profile'):
-                        user.medecin_profile.delete()
+                    if medecin:
+                        medecin.delete()
                     user.delete()
                     messages.success(request, f'Utilisateur {user.username} supprimé')
-                except Exception as e:
-                    messages.error(request, f'Erreur: {str(e)}')
-            
+                return redirect("manage:admin_users")
+
+        except ProtectedError:
+            messages.error(
+                request,
+                "Action impossible : ce compte est lié à des dossiers médicaux "
+                "(hospitalisations, rendez-vous). Désactivez le compte ou réaffectez les dossiers.",
+            )
             return redirect("manage:admin_users")
 
     context = {

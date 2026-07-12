@@ -7,7 +7,8 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router, Schema
 
-from clinical.models import Role, Patient, Medecin, Service
+from clinical.models import Role, Patient, Service
+from clinical.role_sync import sync_profiles_for_role, medecin_has_protected_refs, MEDECIN_BLOCK_MESSAGE
 from clinical.extended_models import UserLoginMeta, PasswordResetRequest, PatientPasswordResetToken
 from sghi.api_auth import require_staff, get_user_role
 
@@ -126,26 +127,7 @@ def create_user(request, payload: UserCreateIn):
             return 400, {'success': False, 'error': 'Service introuvable'}
         role_kwargs['service_id'] = payload.service_id
     Role.objects.update_or_create(user=user, defaults=role_kwargs)
-    if role_code == 'PATIENT':
-        Patient.objects.update_or_create(
-            user=user,
-            defaults={
-                'nom': payload.last_name or 'Patient',
-                'prenom': payload.first_name or 'Nouveau',
-                'telephone': '',
-                'email': email,
-            },
-        )
-    elif role_code == 'MEDECIN':
-        Medecin.objects.update_or_create(
-            user=user,
-            defaults={
-                'specialite': payload.specialite,
-                'telephone': '',
-                'email': email,
-                'est_visible_portail': True,
-            },
-        )
+    sync_profiles_for_role(user, role_code, specialite=payload.specialite)
     _set_login_meta(user, payload.password, show_popup=payload.show_popup_on_login)
     return {'success': True, 'user': _serialize_user(user)}
 
@@ -183,29 +165,15 @@ def update_user(request, user_id: int, payload: UserUpdateIn):
             if not Service.objects.filter(id=payload.service_id).exists():
                 return 400, {'success': False, 'error': 'Service introuvable'}
             role_kwargs['service_id'] = payload.service_id
+        current_role = getattr(getattr(target, 'role', None), 'role', None)
+        if current_role == 'MEDECIN' and role_code != 'MEDECIN':
+            medecin = getattr(target, 'medecin_profile', None)
+            if medecin and medecin_has_protected_refs(medecin):
+                return 400, {'success': False, 'error': MEDECIN_BLOCK_MESSAGE}
         Role.objects.update_or_create(user=target, defaults=role_kwargs)
-        target.is_staff = role_code != 'PATIENT'
-        target.save(update_fields=['is_staff'])
-        if role_code == 'PATIENT':
-            Patient.objects.update_or_create(
-                user=target,
-                defaults={
-                    'nom': target.last_name or 'Patient',
-                    'prenom': target.first_name or 'Nouveau',
-                    'telephone': '',
-                    'email': target.email,
-                },
-            )
-        elif role_code == 'MEDECIN':
-            Medecin.objects.update_or_create(
-                user=target,
-                defaults={
-                    'specialite': payload.specialite or 'Médecine générale',
-                    'telephone': '',
-                    'email': target.email,
-                    'est_visible_portail': True,
-                },
-            )
+        sync_err = sync_profiles_for_role(target, role_code, specialite=payload.specialite or 'Médecine générale')
+        if sync_err:
+            return 400, {'success': False, 'error': sync_err}
 
     elif payload.service_id is not None:
         role_obj, _ = Role.objects.get_or_create(user=target)
@@ -224,8 +192,30 @@ def delete_user(request, user_id: int):
         return st, body
     if admin.id == user_id:
         return 400, {'success': False, 'error': 'Impossible de supprimer votre propre compte'}
+    from django.db.models.deletion import ProtectedError
+    from clinical.models import Hospitalisation, RendezVous
+
     target = get_object_or_404(User, id=user_id)
-    target.delete()
+    medecin = getattr(target, 'medecin_profile', None)
+    if medecin and medecin_has_protected_refs(medecin):
+        target.is_active = False
+        target.save(update_fields=['is_active'])
+        return {
+            'success': False,
+            'error': (
+                f'Compte désactivé : {target.username} a des hospitalisations ou rendez-vous actifs. '
+                'Suppression impossible tant que ces dossiers existent.'
+            ),
+        }
+    try:
+        target.delete()
+    except ProtectedError:
+        target.is_active = False
+        target.save(update_fields=['is_active'])
+        return {
+            'success': False,
+            'error': 'Compte désactivé : des données médicales sont encore liées à cet utilisateur.',
+        }
     return {'success': True}
 
 

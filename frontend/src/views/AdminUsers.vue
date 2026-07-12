@@ -14,22 +14,22 @@
       <h3 class="font-semibold text-amber-900 mb-3">Demandes mot de passe personnel ({{ passwordRequests.length }})</h3>
       <div class="space-y-3">
         <div v-for="req in passwordRequests" :key="req.id" class="flex flex-wrap items-end gap-3 bg-white rounded-xl p-4 border border-amber-100">
-          <div class="flex-1 min-w-[200px]">
+          <div class="flex-1 min-w-52">
             <p class="font-medium">{{ req.username }}</p>
             <p class="text-xs text-sghi-muted">{{ req.message }} — {{ formatDate(req.created_at) }}</p>
           </div>
-          <input v-model="resetPasswords[req.id]" type="text" placeholder="Nouveau mot de passe" class="sghi-input !py-2 max-w-[180px]" />
-          <button type="button" class="sghi-btn-primary !py-2 !text-sm" @click="resolveRequest(req.id, false)">Valider & notifier</button>
+          <PasswordInput v-model="resetPasswords[req.id]" input-class="sghi-input py-2! max-w-44" placeholder="Nouveau mot de passe" />
+          <button type="button" class="sghi-btn-primary py-2! text-sm!" @click="resolveRequest(req.id, false)">Valider & notifier</button>
           <button type="button" class="rounded-xl border px-3 py-2 text-sm text-red-600" @click="resolveRequest(req.id, true)">Refuser</button>
         </div>
       </div>
     </section>
 
-    <section class="sghi-card p-6">
+    <section class="sghi-card p-4 sm:p-6">
       <h3 class="font-semibold mb-4">Nouvel utilisateur</h3>
       <form @submit.prevent="createUser" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <input v-model="form.email" type="email" class="sghi-input" placeholder="Email (identifiant)" required />
-        <input v-model="form.password" type="text" class="sghi-input" placeholder="Mot de passe" required />
+        <PasswordInput v-model="form.password" placeholder="Mot de passe" required />
         <select v-model="form.role" class="sghi-input">
           <option v-for="r in roleOptions" :key="r.value" :value="r.value">{{ r.label }}</option>
         </select>
@@ -82,13 +82,13 @@
               <td class="p-3 font-mono text-xs">{{ u.username }}</td>
               <td class="p-3">{{ u.first_name }} {{ u.last_name }}</td>
               <td class="p-3">
-                <select v-if="editId === u.id" v-model="editForm.role" class="sghi-input !py-1 text-xs">
+                <select v-if="editId === u.id" v-model="editForm.role" class="sghi-input py-1! text-xs">
                   <option v-for="r in roleOptions" :key="r.value" :value="r.value">{{ r.label }}</option>
                 </select>
                 <span v-else>{{ roleLabel(u.role) }}</span>
               </td>
               <td class="p-3 font-mono text-xs">
-                <input v-if="editId === u.id" v-model="editForm.password" type="text" class="sghi-input !py-1" placeholder="Nouveau MDP" />
+                <PasswordInput v-if="editId === u.id" v-model="editForm.password" input-class="sghi-input py-1!" placeholder="Nouveau MDP" />
                 <span v-else>{{ u.password_visible || '—' }}</span>
               </td>
               <td class="p-3">
@@ -125,7 +125,8 @@ import {
   getPasswordRequests, resolvePasswordRequest,
 } from '../api'
 import { getCurrentUser } from '../utils/auth'
-import { notifySuccess, notifyError } from '../utils/notify'
+import { notifySuccess, notifyError, confirmAction } from '../utils/notify'
+import PasswordInput from '../components/PasswordInput.vue'
 
 const users = ref([])
 const passwordRequests = ref([])
@@ -244,7 +245,7 @@ const saveEdit = async (u) => {
 }
 
 const removeUser = async (u) => {
-  if (!confirm(`Supprimer ${u.username} ?`)) return
+  if (!await confirmAction('Cette action est irréversible.', { title: `Supprimer ${u.username} ?`, confirmLabel: 'Supprimer', variant: 'danger' })) return
   try {
     await deleteAdminUser(u.id)
     notifySuccess('Utilisateur supprimé')

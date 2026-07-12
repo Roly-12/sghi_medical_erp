@@ -47,21 +47,24 @@ class GardeOut(Schema):
     notes: str
 
 
-@router.get('/personnel', response=List[PersonnelOut])
-def list_personnel(request):
+@router.get('/personnel')
+def list_personnel(request, page: int = 1, page_size: int = 25):
     _, st, body = guard_rh(request)
     if st:
         return st, body
-    qs = Personnel.objects.filter(est_actif=True).select_related('user', 'service')
-    return [{
-        'id': p.id,
-        'username': p.user.username,
-        'nom': p.user.get_full_name() or p.user.username,
-        'poste': p.poste,
-        'service': p.service.nom if p.service else None,
-        'est_chef_equipe': p.est_chef_equipe,
-        'est_actif': p.est_actif,
-    } for p in qs]
+    from sghi.pagination import paginate_queryset
+    qs = Personnel.objects.filter(est_actif=True).select_related('user', 'service').order_by('user__last_name')
+    p = paginate_queryset(qs, page, page_size)
+    p['items'] = [{
+        'id': x.id,
+        'username': x.user.username,
+        'nom': x.user.get_full_name() or x.user.username,
+        'poste': x.poste,
+        'service': x.service.nom if x.service else None,
+        'est_chef_equipe': x.est_chef_equipe,
+        'est_actif': x.est_actif,
+    } for x in p['items']]
+    return p
 
 
 @router.post('/personnel')
@@ -86,22 +89,25 @@ def create_personnel(request, payload: PersonnelIn):
     return {'id': p.id, 'success': True}
 
 
-@router.get('/planning', response=List[GardeOut])
-def list_planning(request, service_id: Optional[int] = None):
+@router.get('/planning')
+def list_planning(request, service_id: Optional[int] = None, page: int = 1, page_size: int = 25):
     _, st, body = guard_rh(request)
     if st:
         return st, body
-    qs = PlanningGarde.objects.select_related('personnel__user', 'service')
+    from sghi.pagination import paginate_queryset
+    qs = PlanningGarde.objects.select_related('personnel__user', 'service').order_by('-date_debut')
     if service_id:
         qs = qs.filter(service_id=service_id)
-    return [{
+    p = paginate_queryset(qs, page, page_size)
+    p['items'] = [{
         'id': g.id,
         'personnel': g.personnel.user.get_full_name() or g.personnel.user.username,
         'service': g.service.nom,
         'date_debut': g.date_debut,
         'date_fin': g.date_fin,
         'notes': g.notes,
-    } for g in qs]
+    } for g in p['items']]
+    return p
 
 
 @router.post('/planning')

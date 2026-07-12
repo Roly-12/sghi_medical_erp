@@ -1,26 +1,32 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md">
-      <h1 class="text-2xl font-bold text-center mb-2">Créer un compte patient</h1>
-      <p class="text-center text-gray-500 text-sm mb-6">Accédez à vos résultats et factures</p>
+  <div class="min-h-screen flex items-center justify-center p-4 sghi-pattern sghi-app-shell">
+    <div class="sghi-card w-full max-w-md p-8 md:p-10">
+      <div class="text-center mb-8">
+        <h1 class="font-display text-2xl font-bold text-sghi-ink">Créer un compte patient</h1>
+        <p class="text-sghi-muted text-sm mt-1">Accédez à vos résultats et factures</p>
+      </div>
 
-      <div v-if="error" class="bg-red-50 text-red-700 p-3 rounded-xl mb-4 text-sm">{{ error }}</div>
-      <div v-if="success" class="bg-green-50 text-green-700 p-3 rounded-xl mb-4 text-sm">{{ success }}</div>
+      <div class="flex justify-end mb-2">
+        <ThemeToggle />
+      </div>
+
+      <div v-if="error" class="mb-4 px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm border border-red-100">{{ error }}</div>
+      <div v-if="success" class="mb-4 px-4 py-3 rounded-xl bg-green-50 text-green-800 text-sm border border-green-100">{{ success }}</div>
 
       <form @submit.prevent="submit" class="space-y-3">
-        <input v-model="form.nom" placeholder="Nom" class="w-full border rounded-xl px-4 py-2" required />
-        <input v-model="form.prenom" placeholder="Prénom" class="w-full border rounded-xl px-4 py-2" required />
-        <input v-model="form.telephone" placeholder="Téléphone" class="w-full border rounded-xl px-4 py-2" required />
-        <input v-model="form.email" type="email" placeholder="Email (identifiant unique)" class="w-full border rounded-xl px-4 py-2" required />
-        <input v-model="form.password" type="password" placeholder="Mot de passe (8 car. min.)" class="w-full border rounded-xl px-4 py-2" required minlength="8" />
-        <input v-model="form.password2" type="password" placeholder="Confirmer mot de passe" class="w-full border rounded-xl px-4 py-2" required />
-        <button type="submit" :disabled="loading" class="w-full bg-indigo-600 text-white py-2 rounded-xl font-semibold disabled:opacity-50">
+        <input v-model="form.nom" placeholder="Nom" class="sghi-input" required />
+        <input v-model="form.prenom" placeholder="Prénom" class="sghi-input" required />
+        <input v-model="form.telephone" placeholder="Téléphone" class="sghi-input" required />
+        <input v-model="form.email" type="email" placeholder="Email (identifiant unique)" class="sghi-input" required />
+        <PasswordInput v-model="form.password" placeholder="Mot de passe (8 car. min.)" required minlength="8" />
+        <PasswordInput v-model="form.password2" placeholder="Confirmer mot de passe" required />
+        <button type="submit" :disabled="loading" class="sghi-btn-primary w-full !py-3">
           {{ loading ? 'Création...' : 'Créer mon compte' }}
         </button>
       </form>
-      <p class="text-center text-sm mt-4 text-gray-500">
+      <p class="text-center text-sm mt-4 text-sghi-muted">
         Déjà inscrit ?
-        <router-link to="/login" class="text-indigo-600">Se connecter</router-link>
+        <router-link to="/login" class="text-sghi-teal hover:underline">Se connecter</router-link>
       </p>
     </div>
   </div>
@@ -30,6 +36,8 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { registerPatient } from '../api'
+import ThemeToggle from '../components/ThemeToggle.vue'
+import PasswordInput from '../components/PasswordInput.vue'
 
 const router = useRouter()
 const loading = ref(false)

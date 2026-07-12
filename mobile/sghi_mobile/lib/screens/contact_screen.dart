@@ -41,7 +41,9 @@ class _ContactScreenState extends State<ContactScreen> {
   Future<void> _load() async {
     try {
       _site = await _api.getParametresSite();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('ContactScreen: échec chargement paramètres site ($e) — valeurs par défaut utilisées.');
+    }
     if (mounted) setState(() => _loading = false);
   }
 

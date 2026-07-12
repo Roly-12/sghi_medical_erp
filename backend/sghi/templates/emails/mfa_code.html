@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{{ subject|default:"Code de connexion" }}</title>
+</head>
+<body style="margin:0;padding:0;background:#efe3d1;font-family:'Segoe UI',Arial,sans-serif;color:#1c1917">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#efe3d1;padding:32px 16px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(28,25,23,.08)">
+        <tr>
+          <td style="background:linear-gradient(135deg,{{ couleur_primaire|default:'#0d5c52' }} 0%,#0a4a42 100%);padding:28px 32px;text-align:center">
+            {% if logo_src %}
+            <img src="{{ logo_src }}" alt="{{ nom_site }}" style="max-height:56px;max-width:180px;margin-bottom:12px"/>
+            {% endif %}
+            <p style="margin:0;color:#ffffff;font-size:20px;font-weight:700">{{ nom_site }}</p>
+            <p style="margin:6px 0 0;color:rgba(255,255,255,.75);font-size:12px;letter-spacing:.08em;text-transform:uppercase">CHU · Brazzaville</p>
+          </td>
+        </tr>
+        {% if badge %}
+        <tr>
+          <td style="padding:24px 32px 0;text-align:center">
+            <span style="display:inline-block;padding:6px 16px;border-radius:999px;font-size:12px;font-weight:700;color:{{ badge_color|default:'#0d5c52' }};background:{{ badge_bg|default:'#dff3ef' }}">{{ badge }}</span>
+          </td>
+        </tr>
+        {% endif %}
+        <tr>
+          <td style="padding:20px 32px 8px;text-align:center">
+            <h1 style="margin:0 0 12px;font-size:22px;color:#1c1917">{{ titre|default:"Votre code de connexion" }}</h1>
+            <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#57534e">{{ intro|default:"Utilisez ce code pour finaliser votre connexion sécurisée." }}</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 32px 24px;text-align:center">
+            <table role="presentation" width="100%" style="background:#f8f4ef;border:1px solid #e7e0d6;border-radius:12px">
+              <tr>
+                <td style="padding:24px;text-align:center">
+                  <p style="margin:0 0 8px;font-size:13px;color:#78716c;text-transform:uppercase;letter-spacing:.08em">Code à saisir</p>
+                  <div style="display:inline-block;background:#ffffff;border:2px dashed {{ couleur_primaire|default:'#0d5c52' }};border-radius:12px;padding:16px 28px;font-size:34px;font-weight:700;letter-spacing:10px;color:{{ couleur_primaire|default:'#0d5c52' }}">{{ code }}</div>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:16px 0 0;font-size:12px;color:#78716c">Valable {{ validite|default:'5 minutes' }}. Ne partagez ce code avec personne.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#f4efea;padding:16px 32px;text-align:center;font-size:11px;color:#78716c">
+            Message automatique — ne pas répondre directement.<br>© {{ annee }} {{ nom_site }}
+            {% if site_telephone %}<br>Tel : {{ site_telephone }}{% endif %}
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

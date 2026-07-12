@@ -34,7 +34,7 @@
         v-for="card in cards"
         :key="card.to"
         :to="card.to"
-        class="sghi-card sghi-card-hover p-6 group block"
+        class="sghi-card sghi-card-hover p-4 sm:p-6 group block"
       >
         <div class="w-11 h-11 rounded-xl bg-sghi-teal-soft text-sghi-teal flex items-center justify-center mb-4 group-hover:bg-sghi-teal group-hover:text-white transition">
           <span class="material-symbols-outlined">{{ card.icon }}</span>
@@ -48,7 +48,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getPatients, getDoctors, getAgendaRendezVous, getFactures } from '../api'
+import { getPatients, getDoctors, getAgendaRendezVous, getFacturesStats, formatApiError } from '../api'
+import { notifyError } from '../utils/notify'
 import RoleStatsCharts from '../components/RoleStatsCharts.vue'
 
 const stats = ref({ patients: 0, rdv: 0, factures: 0, medecins: 0 })
@@ -64,16 +65,18 @@ const cards = [
 
 onMounted(async () => {
   try {
-    const [patients, medecins, rdvs, factures] = await Promise.all([
-      getPatients().catch(() => []),
-      getDoctors().catch(() => []),
-      getAgendaRendezVous('CONFIRME').catch(() => []),
-      getFactures().catch(() => [])
+    const [patients, medecins, rdvs, factStats] = await Promise.all([
+      getPatients(),
+      getDoctors(),
+      getAgendaRendezVous('CONFIRME'),
+      getFacturesStats(),
     ])
-    stats.value.patients = patients.length || 0
-    stats.value.medecins = medecins.length || 0
-    stats.value.rdv = rdvs.length || 0
-    stats.value.factures = factures.filter(f => f.statut === 'EN_ATTENTE').length || 0
-  } catch (e) { console.error('Erreur stats secrétariat:', e) }
+    stats.value.patients = patients.total ?? (patients.items || patients).length ?? 0
+    stats.value.medecins = Array.isArray(medecins) ? medecins.length : (medecins.total ?? 0)
+    stats.value.rdv = Array.isArray(rdvs) ? rdvs.length : (rdvs.total ?? 0)
+    stats.value.factures = factStats?.en_attente ?? 0
+  } catch (e) {
+    notifyError(formatApiError(e, 'Impossible de charger les statistiques secrétariat.'))
+  }
 })
 </script>

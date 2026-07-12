@@ -43,6 +43,7 @@ import MedecinHub from '../views/MedecinHub.vue'
 import MedecinAgenda from '../views/MedecinAgenda.vue'
 import MedecinMessagerie from '../views/MedecinMessagerie.vue'
 import BiologisteHub from '../views/BiologisteHub.vue'
+import LaboratoireHub from '../views/LaboratoireHub.vue'
 import BiologisteValidation from '../views/BiologisteValidation.vue'
 import LaborantinHub from '../views/LaborantinHub.vue'
 import ComptableHub from '../views/ComptableHub.vue'
@@ -56,6 +57,7 @@ import Profile from '../views/Profile.vue'
 import InfirmierHub from '../views/InfirmierHub.vue'
 import About from '../views/About.vue'
 import Contact from '../views/Contact.vue'
+import FirstSetup from '../views/FirstSetup.vue'
 import {
   STAFF_ROLES,
   GUEST_PUBLIC_PATHS,
@@ -66,6 +68,7 @@ import {
   isPatient,
   isAuthenticated,
 } from '../utils/auth'
+import { fetchNeedsSetup } from '../utils/setupGate'
 
 const STAFF = STAFF_ROLES
 
@@ -74,6 +77,7 @@ const routes = [
     path: '/',
     redirect: () => getHomeRoute(),
   },
+  { path: '/installation', name: 'FirstSetup', component: FirstSetup, meta: { requiresAuth: false, setupOnly: true } },
   { path: '/accueil', name: 'HomeLanding', component: HomeLanding, meta: { requiresAuth: false } },
   { path: '/a-propos', name: 'About', component: About, meta: { requiresAuth: false } },
   { path: '/contact', name: 'Contact', component: Contact, meta: { requiresAuth: false } },
@@ -103,6 +107,7 @@ const routes = [
   { path: '/medecin', name: 'MedecinHub', component: MedecinHub, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'MEDECIN'] } },
   { path: '/medecin/agenda', name: 'MedecinAgenda', component: MedecinAgenda, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'MEDECIN'] } },
   { path: '/laboratoire-hub', redirect: '/laboratoire/biologiste' },
+  { path: '/laboratoire/laborantin-hub', name: 'LaboratoireHub', component: LaboratoireHub, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'LABORANTIN'] } },
   { path: '/laboratoire/biologiste', name: 'BiologisteHub', component: BiologisteHub, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'BIOLOGISTE'] } },
   { path: '/laboratoire/biologiste/validation', name: 'BiologisteValidation', component: BiologisteValidation, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'BIOLOGISTE'] } },
   { path: '/laboratoire/biologiste/resultats', name: 'BiologisteResultats', component: LaboratoryResults, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'BIOLOGISTE'] } },
@@ -127,13 +132,13 @@ const routes = [
   { path: '/rh', name: 'RhPlanning', component: RhPlanning, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN'] } },
   { path: '/settings', name: 'Settings', component: Settings, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN'] } },
   { path: '/admin/users', name: 'AdminUsers', component: AdminUsers, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN'] } },
-  { path: '/profil', name: 'Profile', component: Profile, meta: { requiresAuth: true, roles: STAFF } },
+  { path: '/profil', name: 'Profile', component: Profile, meta: { requiresAuth: true, roles: [...STAFF, 'PATIENT'] } },
   { path: '/pharmacie/inventaire', name: 'PharmacyInventory', component: PharmacyInventory, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'PHARMACIEN'] } },
   { path: '/pharmacie/commandes', name: 'PharmacyOrdersStaff', component: PharmacyOrdersStaff, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'PHARMACIEN', 'SECRETAIRE'] } },
   { path: '/pharmacie/mouvement', name: 'PharmacyMovement', component: PharmacyMovement, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'PHARMACIEN'] } },
   { path: '/pharmacie/fournisseurs', name: 'PharmacySuppliers', component: PharmacySuppliers, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'PHARMACIEN'] } },
   { path: '/pharmacie/historique', name: 'PharmacyHistory', component: PharmacyHistory, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'PHARMACIEN'] } },
-  { path: '/laboratory', name: 'Laboratory', component: Laboratory, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'MEDECIN', 'BIOLOGISTE'] } },
+  { path: '/laboratory', name: 'Laboratory', component: Laboratory, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'MEDECIN', 'BIOLOGISTE', 'LABORANTIN'] } },
   { path: '/laboratory/results', name: 'LaboratoryResults', component: LaboratoryResults, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'MEDECIN', 'BIOLOGISTE'] } },
   { path: '/laboratoire/laborantin', name: 'LaborantinDashboard', component: LaborantinDashboard, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'LABORANTIN'] } },
   { path: '/laboratoire/laborantin/samples', name: 'LaborantinSamples', component: LaborantinSamples, meta: { requiresAuth: true, roles: ['ADMIN', 'SUPER_ADMIN', 'LABORANTIN'] } },
@@ -149,7 +154,23 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
+  const needsSetup = await fetchNeedsSetup()
+
+  if (needsSetup) {
+    if (to.path !== '/installation') {
+      next('/installation')
+      return
+    }
+    next()
+    return
+  }
+
+  if (to.path === '/installation') {
+    next('/login-staff')
+    return
+  }
+
   const authed = isAuthenticated()
 
   if (!authed && !GUEST_PUBLIC_PATHS.includes(to.path)) {
@@ -161,6 +182,8 @@ router.beforeEach((to, from, next) => {
     next(getHomeRoute())
     return
   }
+
+  // Les patients connectés peuvent consulter la page d'accueil publique (menu « Accueil »).
 
   if (authed && to.path === '/dashboard' && !isStaff()) {
     next('/mon-espace')
