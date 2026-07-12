@@ -1,5 +1,10 @@
 FROM python:3.12-slim
 
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
 # 🔐 Créer un utilisateur non-root
 RUN groupadd -r sghi && useradd -r -g sghi sghi
 
@@ -7,9 +12,7 @@ WORKDIR /app
 
 # 🚀 Installer les dépendances
 COPY backend/requirements.txt /app/backend/requirements.txt
-RUN pip install --no-cache-dir -r /app/backend/requirements.txt && \
-    python -m compileall /usr/local/lib/python3.12 && \
-    find /usr/local -type f -name '*.py' -delete
+RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 
 COPY . /app
 
@@ -25,4 +28,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health').read()" || exit 1
 
-CMD ["sh", "-c", "cd /app/backend/sghi && python manage.py collectstatic --noinput && python manage.py migrate --noinput && gunicorn --bind 0.0.0.0:8000 --workers 4 --timeout 30 sghi.wsgi"]
+CMD ["sh", "-c", "cd /app/backend/sghi && python manage.py collectstatic --noinput && python manage.py migrate --noinput && gunicorn --bind 0.0.0.0:8000 --workers 2 --timeout 120 sghi.wsgi"]
