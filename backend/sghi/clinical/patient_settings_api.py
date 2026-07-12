@@ -22,7 +22,7 @@ class MobileMoneyAccountOut(Schema):
     created_at: datetime
     updated_at: datetime
 
-@router.get("/patient/mobile-money-account", response=Optional[MobileMoneyAccountOut])
+@router.get("/patient/mobile-money-account")
 def get_patient_mobile_money_account(request):
     user, status, body = require_auth(request)
     if status:
@@ -30,13 +30,18 @@ def get_patient_mobile_money_account(request):
 
     patient_profile = get_patient_profile(user)
     if not patient_profile:
-        raise HttpError(403, "Profil patient introuvable.")
-
-    try:
-        account = MobileMoneyAccount.objects.get(patient=patient_profile)
-        return account
-    except MobileMoneyAccount.DoesNotExist:
         return None
+
+    account = MobileMoneyAccount.objects.filter(patient=patient_profile).first()
+    if not account:
+        return None
+    return MobileMoneyAccountOut(
+        id=account.id,
+        nom_du_compte=account.nom_du_compte,
+        numero_paiement=account.numero_paiement,
+        created_at=account.created_at,
+        updated_at=account.updated_at,
+    )
 
 @router.post("/patient/mobile-money-account", response=MobileMoneyAccountOut)
 def create_or_update_patient_mobile_money_account(request, payload: MobileMoneyAccountIn):

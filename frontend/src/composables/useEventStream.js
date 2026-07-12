@@ -40,7 +40,9 @@ export function useEventStream({ onMessage, onNotification, onRdv } = {}) {
         return
       }
 
-      const url = new URL('/api/v1/events/stream', window.location.origin)
+      const apiRoot = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+      const streamOrigin = apiRoot || window.location.origin
+      const url = new URL('/api/v1/events/stream', streamOrigin)
       url.searchParams.append('token', token)
 
       eventSource = new EventSource(url)

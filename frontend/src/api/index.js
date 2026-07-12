@@ -4,6 +4,15 @@ export const API_PREFIX = API_ROOT ? `${API_ROOT}/api/v1` : '/api/v1'
 /** Base médias (logos uploadés) */
 export const MEDIA_BASE = API_ROOT || ''
 
+/** URL absolue pour /media/... renvoyé par l'API */
+export function resolveMediaUrl(url) {
+  if (!url) return null
+  if (/^(https?:|data:)/i.test(url)) return url
+  const base = MEDIA_BASE.replace(/\/$/, '')
+  const path = url.startsWith('/') ? url : `/${url}`
+  return base ? `${base}${path}` : path
+}
+
 let csrfToken = null
 
 export const initCsrf = async () => {

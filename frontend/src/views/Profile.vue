@@ -126,7 +126,7 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { getMe, updateProfile as updateProfileApi, uploadPhoto, getMobileMoneyAccount, saveMobileMoneyAccount, formatApiError } from '../api'
+import { getMe, updateProfile as updateProfileApi, uploadPhoto, getMobileMoneyAccount, saveMobileMoneyAccount, formatApiError, resolveMediaUrl } from '../api'
 import { notifySuccess, notifyError } from '../utils/notify'
 import PasswordInput from '../components/PasswordInput.vue'
 
@@ -181,7 +181,7 @@ const handlePhotoUpload = async (e) => {
     uploadProgress.value = 100
     
     if (response.success) {
-      photoUrl.value = response.photo_url || URL.createObjectURL(file)
+      photoUrl.value = resolveMediaUrl(response.photo_url) || URL.createObjectURL(file)
       notifySuccess('Photo de profil mise à jour')
       await loadProfile()
     } else {
@@ -201,7 +201,7 @@ const loadProfile = async () => {
   try {
     const data = await getMe()
     user.value = data
-    photoUrl.value = data.photo || null
+    photoUrl.value = resolveMediaUrl(data.photo) || null
     form.value = {
       nom: data.nom || data.last_name || '',
       prenom: data.prenom || data.first_name || '',
