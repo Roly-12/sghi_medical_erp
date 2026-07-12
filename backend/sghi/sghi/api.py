@@ -733,6 +733,46 @@ def create_medecin(request, payload: MedecinSchema):
     )
     return {"id": medecin.id, "success": True}
 
+
+class MedecinCompteSchema(Schema):
+    email: str
+    nom: str
+    prenom: str
+    specialite: str
+    telephone: str
+    password: str
+
+
+@api.post("/medecins/compte")
+@transaction.atomic
+def create_medecin_compte(request, payload: MedecinCompteSchema):
+    from sghi.api_auth import require_staff
+
+    _, status, body = require_staff(request)
+    if status:
+        return status, body
+    from django.contrib.auth.models import User
+    from clinical.models import Role
+
+    email = payload.email.strip().lower()
+    if User.objects.filter(email__iexact=email).exists():
+        return {"success": False, "error": "Email déjà utilisé"}
+    user = User.objects.create_user(
+        username=email,
+        email=email,
+        password=payload.password,
+        first_name=payload.prenom,
+        last_name=payload.nom,
+    )
+    Role.objects.create(user=user, role="MEDECIN")
+    medecin = user.medecin_profile
+    medecin.specialite = payload.specialite
+    medecin.telephone = payload.telephone
+    medecin.email = email
+    medecin.save(update_fields=['specialite', 'telephone', 'email'])
+    return {"id": medecin.id, "success": True}
+
+
 @api.put("/medecins/{medecin_id}")
 def update_medecin(request, medecin_id: int, payload: MedecinUpdateSchema):
     from sghi.api_auth import require_staff
@@ -794,47 +834,6 @@ def delete_medecin(request, medecin_id: int):
     medecin.delete()
     user.delete()
     return {"success": True, "message": "Médecin supprimé"}
-
-
-class MedecinCompteSchema(Schema):
-    email: str
-    nom: str
-    prenom: str
-    specialite: str
-    telephone: str
-    password: str
-
-
-@api.post("/medecins/compte")
-@transaction.atomic
-def create_medecin_compte(request, payload: MedecinCompteSchema):
-    from sghi.api_auth import require_staff
-
-    _, status, body = require_staff(request)
-    if status:
-        return status, body
-    from django.contrib.auth.models import User
-    from clinical.models import Role
-
-    email = payload.email.strip().lower()
-    if User.objects.filter(email__iexact=email).exists():
-        return {"success": False, "error": "Email déjà utilisé"}
-    user = User.objects.create_user(
-        username=email,
-        email=email,
-        password=payload.password,
-        first_name=payload.prenom,
-        last_name=payload.nom,
-    )
-    Role.objects.create(user=user, role="MEDECIN")
-    medecin = Medecin.objects.create(
-        user=user,
-        specialite=payload.specialite,
-        telephone=payload.telephone,
-        email=email,
-        est_visible_portail=True,
-    )
-    return {"id": medecin.id, "success": True}
 
 
 # ========== ENDPOINTS BATIMENTS ==========

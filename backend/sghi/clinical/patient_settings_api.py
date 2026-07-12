@@ -22,7 +22,17 @@ class MobileMoneyAccountOut(Schema):
     created_at: datetime
     updated_at: datetime
 
-@router.get("/patient/mobile-money-account")
+def _serialize_mobile_money_account(account: MobileMoneyAccount) -> MobileMoneyAccountOut:
+    return MobileMoneyAccountOut(
+        id=account.id,
+        nom_du_compte=account.nom_du_compte,
+        numero_paiement=account.numero_paiement,
+        created_at=account.created_at,
+        updated_at=account.updated_at,
+    )
+
+
+@router.get("/patient/mobile-money-account", response={200: Optional[MobileMoneyAccountOut]})
 def get_patient_mobile_money_account(request):
     user, status, body = require_auth(request)
     if status:
@@ -35,13 +45,7 @@ def get_patient_mobile_money_account(request):
     account = MobileMoneyAccount.objects.filter(patient=patient_profile).first()
     if not account:
         return None
-    return MobileMoneyAccountOut(
-        id=account.id,
-        nom_du_compte=account.nom_du_compte,
-        numero_paiement=account.numero_paiement,
-        created_at=account.created_at,
-        updated_at=account.updated_at,
-    )
+    return _serialize_mobile_money_account(account)
 
 @router.post("/patient/mobile-money-account", response=MobileMoneyAccountOut)
 def create_or_update_patient_mobile_money_account(request, payload: MobileMoneyAccountIn):
@@ -69,8 +73,8 @@ def create_or_update_patient_mobile_money_account(request, payload: MobileMoneyA
         except MobileMoneyAccount.DoesNotExist:
             raise HttpError(400, "Code de confirmation requis (4 chiffres)")
     
-    account, created = MobileMoneyAccount.objects.update_or_create(
+    account, _created = MobileMoneyAccount.objects.update_or_create(
         patient=patient_profile,
         defaults=defaults,
     )
-    return account
+    return _serialize_mobile_money_account(account)

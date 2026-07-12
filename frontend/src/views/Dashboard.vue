@@ -49,13 +49,13 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(data, role) in statsParRole" :key="role" class="border-t dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+            <tr v-for="(data, role) in statsParRole" :key="role" v-show="data" class="border-t dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-slate-800">
               <td class="px-4 py-2 font-semibold text-slate-900 dark:text-white">{{ role }}</td>
-              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data.total_utilisateurs || 0 }}</td>
-              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data.nb_consultations_total || 0 }}</td>
-              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data.nb_rdv_total || 0 }}</td>
-              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data.nb_prescriptions_total || 0 }}</td>
-              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data.nb_examens_total || 0 }}</td>
+              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data?.total_utilisateurs ?? 0 }}</td>
+              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data?.nb_consultations_total ?? 0 }}</td>
+              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data?.nb_rdv_total ?? 0 }}</td>
+              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data?.nb_prescriptions_total ?? 0 }}</td>
+              <td class="px-4 py-2 text-center text-slate-700 dark:text-gray-300">{{ data?.nb_examens_total ?? 0 }}</td>
             </tr>
           </tbody>
         </table>

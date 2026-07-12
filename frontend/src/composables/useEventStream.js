@@ -1,4 +1,5 @@
 import { onMounted, onUnmounted } from 'vue'
+import { getEventStreamUrl } from '../api'
 
 /**
  * Composable pour gérer l'EventStream (Server-Sent Events) avec le backend
@@ -40,12 +41,7 @@ export function useEventStream({ onMessage, onNotification, onRdv } = {}) {
         return
       }
 
-      const apiRoot = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
-      const streamOrigin = apiRoot || window.location.origin
-      const url = new URL('/api/v1/events/stream', streamOrigin)
-      url.searchParams.append('token', token)
-
-      eventSource = new EventSource(url)
+      eventSource = new EventSource(getEventStreamUrl(token))
 
       eventSource.onopen = () => {
         retryDelayMs = 3000

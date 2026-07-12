@@ -1,14 +1,38 @@
-/** Préfixe API — dev: proxy Vite `/api/v1` ; prod Vercel: `VITE_API_BASE_URL` */
-const API_ROOT = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
-export const API_PREFIX = API_ROOT ? `${API_ROOT}/api/v1` : '/api/v1'
-/** Base médias (logos uploadés) */
-export const MEDIA_BASE = API_ROOT || ''
+/** Sur Vercel, les requêtes passent par le proxy `/api/*` (same-origin, pas de CORS). */
+function useVercelProxy() {
+  if (typeof window === 'undefined') return false
+  return /\.vercel\.app$/i.test(window.location.hostname)
+}
+
+/** Racine API effective au moment de l'appel (pas seulement au build Vite). */
+export function getApiRoot() {
+  if (useVercelProxy()) return ''
+  return (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+}
+
+export function getApiPrefix() {
+  const root = getApiRoot()
+  return root ? `${root}/api/v1` : '/api/v1'
+}
+
+/** Compat — préférer getApiPrefix() dans le code nouveau. */
+export const API_PREFIX = '/api/v1'
+
+function absoluteApiPrefix() {
+  const prefix = getApiPrefix()
+  return prefix.startsWith('http') ? prefix : `${window.location.origin}${prefix}`
+}
+
+/** URL SSE — EventSource n'accepte pas Authorization ; token en query param. */
+export function getEventStreamUrl(token) {
+  return `${absoluteApiPrefix().replace(/\/$/, '')}/events/stream?token=${encodeURIComponent(token)}`
+}
 
 /** URL absolue pour /media/... renvoyé par l'API */
 export function resolveMediaUrl(url) {
   if (!url) return null
   if (/^(https?:|data:)/i.test(url)) return url
-  const base = MEDIA_BASE.replace(/\/$/, '')
+  const base = getApiRoot().replace(/\/$/, '')
   const path = url.startsWith('/') ? url : `/${url}`
   return base ? `${base}${path}` : path
 }
@@ -17,7 +41,7 @@ let csrfToken = null
 
 export const initCsrf = async () => {
   try {
-    const res = await fetch(`${API_PREFIX}/csrf`, { credentials: 'include' })
+    const res = await fetch(`${getApiPrefix()}/csrf`, { credentials: 'include' })
     const data = await res.json()
     csrfToken = data.csrfToken
   } catch (e) {
@@ -76,7 +100,7 @@ function sanitizeHttpError(data, rawText, status) {
 const request = async (path, options = {}) => {
   let url = path
   if (!path.startsWith('/api') && !path.startsWith('http')) {
-    url = `${API_PREFIX}${path.startsWith('/') ? path : '/' + path}`
+    url = `${getApiPrefix()}${path.startsWith('/') ? path : '/' + path}`
   }
 
   const { headers: optionHeaders = {}, ...restOptions } = options
@@ -290,7 +314,7 @@ export const getResultat = (id) => request(`/laboratory/examens/${id}/resultats`
 export const affecterExamen = (id) => request(`/laboratory/examens/${id}/affectation`, { method: 'POST' })
 export const validerExamenBiologiste = (id) => request(`/laboratory/examens/${id}/valider-biologiste`, { method: 'POST' })
 export const publierExamen = (id) => request(`/laboratory/examens/${id}/publier`, { method: 'POST' })
-export const getExamenPdfUrl = (id) => `${API_PREFIX}/laboratory/examens/${id}/pdf`
+export const getExamenPdfUrl = (id) => `${absoluteApiPrefix()}/laboratory/examens/${id}/pdf`
 
 // ========== FACTURATION ==========
 export const getFactures = (page = 1, pageSize = 25, { statut, patientId } = {}) => {
@@ -321,7 +345,7 @@ export const exportPaiements = (factureId = null, modePaiement = null) => {
   if (factureId) params.push(`facture_id=${factureId}`)
   if (modePaiement) params.push(`mode_paiement=${modePaiement}`)
   if (params.length) url += '?' + params.join('&')
-  window.location.href = `${API_PREFIX}${url}`
+  window.location.href = `${absoluteApiPrefix()}${url}`
 }
 export const sendMFA = (email) => postSafe('/send-mfa', { email: (email || '').trim().toLowerCase() })
 export const verifyMFA = async (email, code) => {
@@ -388,7 +412,7 @@ export const createPatientAssurance = (data) => request('/billing/patient-assura
 
 export const getFacturePdfUrl = (id, numero = null) => {
   const qs = numero ? `?numero=${encodeURIComponent(numero)}` : ''
-  return `${API_PREFIX}/billing/factures/${id}/pdf${qs}`
+  return `${absoluteApiPrefix()}/billing/factures/${id}/pdf${qs}`
 }
 
 /** Ouvre le PDF facture (auth JWT + session). */

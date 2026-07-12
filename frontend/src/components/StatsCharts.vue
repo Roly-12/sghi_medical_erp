@@ -5,6 +5,7 @@
     <!-- Graphiques par rôle -->
     <div class="grid gap-6 md:grid-cols-2">
       <div v-for="(stat, role) in statsParRole" :key="role" class="sghi-card p-5">
+        <template v-if="stat">
         <h3 class="font-semibold text-sghi-ink dark:text-white mb-3 flex items-center gap-2">
           <span class="material-symbols-outlined text-sghi-teal">analytics</span>
           {{ role }}
@@ -14,12 +15,14 @@
         </div>
         <div class="mt-3 grid grid-cols-2 gap-1 text-xs">
           <span class="text-sghi-muted dark:text-gray-400">👤 Utilisateurs</span>
-          <span class="text-right font-medium text-sghi-ink dark:text-white">{{ stat.total_utilisateurs }}</span>
+          <span class="text-right font-medium text-sghi-ink dark:text-white">{{ stat.total_utilisateurs ?? 0 }}</span>
           <span class="text-sghi-muted dark:text-gray-400">📋 Consultations</span>
-          <span class="text-right font-medium text-sghi-ink dark:text-white">{{ stat.nb_consultations_total }}</span>
+          <span class="text-right font-medium text-sghi-ink dark:text-white">{{ stat.nb_consultations_total ?? 0 }}</span>
           <span class="text-sghi-muted dark:text-gray-400">📅 Rendez-vous</span>
-          <span class="text-right font-medium text-sghi-ink dark:text-white">{{ stat.nb_rdv_total }}</span>
+          <span class="text-right font-medium text-sghi-ink dark:text-white">{{ stat.nb_rdv_total ?? 0 }}</span>
         </div>
+        </template>
+        <p v-else class="text-sm text-sghi-muted py-8 text-center">Données indisponibles pour {{ role }}</p>
       </div>
     </div>
 
@@ -86,7 +89,7 @@ const loadStats = async () => {
       const data = await getStatistiquesRole(role)
       statsParRole.value[role] = data
     } catch {
-      statsParRole.value[role] = null
+      statsParRole.value[role] = { total_utilisateurs: 0, nb_consultations_total: 0, nb_rdv_total: 0, nb_prescriptions_total: 0, nb_examens_total: 0 }
     }
   }
   initCharts()

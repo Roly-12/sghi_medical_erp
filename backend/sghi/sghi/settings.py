@@ -168,6 +168,10 @@ else:
     for _origin in (FRONTEND_URL, _mobile_url):
         if _origin and _origin not in CORS_ALLOWED_ORIGINS:
             CORS_ALLOWED_ORIGINS.append(_origin)
+    # Previews et prod Vercel (sghi-medical-erp.vercel.app, sghi-medical-xxx.vercel.app)
+    CORS_ALLOWED_ORIGIN_REGEXES = [
+        r'^https://([a-z0-9-]+\.)*vercel\.app$',
+    ]
 CORS_ALLOW_CREDENTIALS = True
 
 MEDIA_URL = '/media/'
@@ -319,7 +323,10 @@ if not DEBUG:
     CORS_ALLOW_ALL_ORIGINS = False
     _extra_origins = os.getenv('CORS_ALLOWED_ORIGINS', '')
     if _extra_origins:
-        CORS_ALLOWED_ORIGINS = [o.strip() for o in _extra_origins.split(',') if o.strip()]
+        for _origin in _extra_origins.split(','):
+            _origin = _origin.strip()
+            if _origin and _origin not in CORS_ALLOWED_ORIGINS:
+                CORS_ALLOWED_ORIGINS.append(_origin)
 
 # Logs JSON pour ELK / Logstash (champ service pour indexation)
 LOGGING = {

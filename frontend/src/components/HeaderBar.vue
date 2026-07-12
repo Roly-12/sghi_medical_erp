@@ -2,6 +2,9 @@
   <header class="fixed top-0 left-0 right-0 z-40 h-16 sghi-header-bar">
     <div class="flex items-center justify-between gap-2 px-3 sm:px-4 md:px-6 h-full">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <button type="button" @click="toggleSidebar" class="lg:hidden shrink-0 p-2 rounded-lg hover:bg-sghi-sand text-sghi-ink" aria-label="Menu">
+          <span class="material-symbols-outlined">menu</span>
+        </button>
         <SiteLogo size="sm" class="shrink-0 hidden sm:flex" />
         <div class="hidden sm:block min-w-0">
           <h1 class="font-display text-base font-bold text-sghi-ink leading-tight truncate">{{ siteSettings.nom_site || 'SGHI Medical' }}</h1>
@@ -11,16 +14,12 @@
         </div>
       </div>
 
-      <!-- ⬇️ DATE ET HEURE CENTRÉE ⬇️ -->
+      <!-- Date et heure centrée (desktop) -->
       <div class="hidden md:block text-center flex-1">
         <p class="text-sm font-medium text-sghi-ink">{{ currentDateTime }}</p>
       </div>
 
-      <button type="button" @click="toggleSidebar" class="lg:hidden p-2 rounded-lg hover:bg-sghi-sand text-sghi-muted">
-        <span class="material-symbols-outlined">menu</span>
-      </button>
-
-      <div class="flex items-center gap-1.5 sm:gap-3">
+      <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
         <!-- Thème -->
         <ThemeToggle />
 
