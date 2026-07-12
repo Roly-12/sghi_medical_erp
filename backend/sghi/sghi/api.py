@@ -32,6 +32,7 @@ from clinical.models import (
 )
 from clinical.patient_settings_api import router as patient_settings_router
 from sghi.ninja_auth import GlobalAPIAuth
+from sghi.media_urls import absolute_media_url
 from sghi.utils.exporters import (
     HospitalisationExporter,
     PharmacyExporter,
@@ -706,7 +707,7 @@ def get_medecins(request):
         "specialite": m.specialite,
         "telephone": m.telephone,
         "email": m.email,
-        "photo_url": m.photo.url if m.photo and m.photo.name else None,
+        "photo_url": absolute_media_url(m.photo.url, request) if m.photo and m.photo.name else None,
         "est_visible_portail": m.est_visible_portail,
         "est_actif": m.est_actif,
         "numero_ordre": m.numero_ordre,
@@ -1612,7 +1613,7 @@ def upload_logo(request):
     params.save()
     return {
         "success": True,
-        "logo_url": params.logo.url if params.logo else None,
+        "logo_url": absolute_media_url(params.logo.url, request) if params.logo else None,
         "nom_site": params.nom_site,
     }
 
@@ -1636,7 +1637,7 @@ def update_parametres(request, payload: ParametresSiteSchema):
     return {
         "success": True,
         "nom_site": params.nom_site,
-        "logo_url": params.logo.url if params.logo else None,
+        "logo_url": absolute_media_url(params.logo.url, request) if params.logo else None,
     }
 
 
@@ -2219,7 +2220,7 @@ def get_profile(request):
             profile["nom"] = patient.nom
             profile["prenom"] = patient.prenom
             profile["telephone"] = patient.telephone
-            profile["photo"] = patient.photo.url if patient.photo else None
+            profile["photo"] = absolute_media_url(patient.photo.url, request) if patient.photo else None
             profile["patient_id"] = patient.id
             profile["identifiant"] = f"SGHI-{str(patient.uuid).split('-')[0].upper()}"
     
@@ -2231,7 +2232,7 @@ def get_profile(request):
             profile["prenom"] = medecin.user.first_name
             profile["telephone"] = medecin.telephone
             profile["specialite"] = medecin.specialite
-            profile["photo"] = medecin.photo.url if medecin.photo else None
+            profile["photo"] = absolute_media_url(medecin.photo.url, request) if medecin.photo else None
     
     return profile
 
@@ -2359,7 +2360,7 @@ def upload_profile_photo(request):
                     pass
             patient.photo = photo
             patient.save()
-            photo_url = patient.photo.url if patient.photo else None
+            photo_url = absolute_media_url(patient.photo.url, request) if patient.photo else None
             return {
                 "success": True,
                 "photo_url": photo_url,
@@ -2377,7 +2378,7 @@ def upload_profile_photo(request):
                     pass
             medecin.photo = photo
             medecin.save()
-            photo_url = medecin.photo.url if medecin.photo else None
+            photo_url = absolute_media_url(medecin.photo.url, request) if medecin.photo else None
             return {
                 "success": True,
                 "photo_url": photo_url,
@@ -2395,7 +2396,7 @@ def upload_profile_photo(request):
                 pass
         photo_profil.photo = photo
         photo_profil.save()
-        photo_url = photo_profil.photo.url if photo_profil.photo else None
+        photo_url = absolute_media_url(photo_profil.photo.url, request) if photo_profil.photo else None
         return {
             "success": True,
             "photo_url": photo_url,
@@ -2432,7 +2433,7 @@ def get_current_user(request):
         data["nom"] = patient.nom
         data["prenom"] = patient.prenom
         data["telephone"] = patient.telephone
-        data["photo"] = patient.photo.url if patient.photo else None
+        data["photo"] = absolute_media_url(patient.photo.url, request) if patient.photo else None
         data["role"] = "PATIENT"
         data["identifiant"] = f"SGHI-{str(patient.uuid).split('-')[0].upper()}"
     
@@ -2442,7 +2443,7 @@ def get_current_user(request):
         data["nom"] = medecin.user.last_name
         data["prenom"] = medecin.user.first_name
         data["telephone"] = medecin.telephone
-        data["photo"] = medecin.photo.url if medecin.photo else None
+        data["photo"] = absolute_media_url(medecin.photo.url, request) if medecin.photo else None
         data["role"] = "MEDECIN"
     
     # Rôle depuis Role
@@ -2454,7 +2455,7 @@ def get_current_user(request):
         try:
             photo_profil = PhotoProfil.objects.filter(user=user).first()
             if photo_profil and photo_profil.photo:
-                data["photo"] = photo_profil.photo.url
+                data["photo"] = absolute_media_url(photo_profil.photo.url, request)
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(
