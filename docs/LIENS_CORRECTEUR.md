@@ -37,14 +37,24 @@ CORS_ALLOWED_ORIGINS=https://sghi-medical-erp.vercel.app,https://precious-sundae
 CSRF_TRUSTED_ORIGINS=https://sghi-medical-erp.vercel.app,https://precious-sundae-2e2f07.netlify.app,https://sghi-medical-erp.onrender.com
 ```
 
-## Reset base prod (sans Shell Render — plan gratuit)
+## Reset base prod (sans Shell — plan Render gratuit)
 
-1. Render → **Environment** → ajouter `RESET_DATABASE_ON_START` = `1`
-2. **Manual Deploy** (ou push git si auto-deploy)
-3. Vérifier https://sghi-medical-erp.vercel.app/installation
-4. **Supprimer** `RESET_DATABASE_ON_START` puis redéployer
+**Render → votre service API → Environment → Add variable :**
 
-Alternative API (si `SETUP_RESET_SECRET` est défini sur Render) :
+| Variable | Valeur | Quand |
+|----------|--------|-------|
+| `RESET_DATABASE_ON_START` | `1` | Une seule fois |
+| `SETUP_RESET_SECRET` | *(mot de passe fort au choix)* | Optionnel (reset via API) |
+
+Puis **Manual Deploy** et attendre 2–3 min.
+
+Vérifier : https://sghi-medical-erp.onrender.com/api/v1/setup/status → `{"needs_setup": true}`
+
+Ouvrir : https://sghi-medical-erp.vercel.app/installation
+
+**Ensuite supprimer** `RESET_DATABASE_ON_START` (et `SETUP_RESET_SECRET`) puis redéployer.
+
+Reset via API (si `SETUP_RESET_SECRET` est défini) :
 
 ```bash
 curl -X POST https://sghi-medical-erp.onrender.com/api/v1/setup/reset \
