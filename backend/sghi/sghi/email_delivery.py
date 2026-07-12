@@ -13,10 +13,21 @@ from django.core.mail import send_mail
 logger = logging.getLogger(__name__)
 
 
+def _smtp_allowed() -> bool:
+    """Render Free bloque les ports SMTP — utiliser Brevo (HTTPS) à la place."""
+    if os.getenv("SMTP_ON_RENDER", "").lower() in ("true", "1", "yes"):
+        return True
+    if os.getenv("RENDER", "").lower() in ("true", "1", "yes"):
+        return False
+    if os.getenv("RENDER_EXTERNAL_URL", "").strip():
+        return False
+    return bool(getattr(settings, "EMAIL_HOST_PASSWORD", ""))
+
+
 def email_is_configured() -> bool:
     if os.getenv("BREVO_API_KEY", "").strip():
         return True
-    return bool(getattr(settings, "EMAIL_HOST_PASSWORD", ""))
+    return _smtp_allowed()
 
 
 def _sender_email() -> str:
@@ -86,14 +97,29 @@ def send_transactional_email(
     plain_message: str,
     html_message: str | None = None,
 ) -> bool:
-    """Brevo (HTTPS) en priorité — SMTP bloqué sur Render Free."""
-    if _send_via_brevo(
-        to_email=to_email,
-        subject=subject,
-        plain_message=plain_message,
-        html_message=html_message,
-    ):
-        return True
+    """Brevo (HTTPS) en priorité — pas de SMTP sur Render Free."""
+    brevo_key = os.getenv("BREVO_API_KEY", "").strip()
+    if brevo_key:
+        ok = _send_via_brevo(
+            to_email=to_email,
+            subject=subject,
+            plain_message=plain_message,
+            html_message=html_message,
+        )
+        if ok:
+            return True
+        logger.error(
+            "Brevo a échoué pour %s — vérifiez BREVO_API_KEY et BREVO_SENDER_EMAIL (expéditeur vérifié).",
+            to_email,
+        )
+        return False
+
+    if not _smtp_allowed():
+        logger.error(
+            "Email non configuré pour Render : définissez BREVO_API_KEY (+ BREVO_SENDER_EMAIL vérifié sur brevo.com).",
+        )
+        return False
+
     try:
         return _send_via_smtp(
             to_email=to_email,
