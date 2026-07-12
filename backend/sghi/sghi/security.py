@@ -57,6 +57,8 @@ def generer_code_mfa():
 
 def envoyer_code_mfa(email, code):
     """Envoie le code MFA. En DEBUG sans SMTP, enregistre le code et log en console."""
+    from sghi.email_delivery import email_is_configured, send_transactional_email
+
     expires = dj_timezone.now() + timedelta(minutes=5)
     email_norm = normalize_email_local(email)
 
@@ -67,11 +69,11 @@ def envoyer_code_mfa(email, code):
         if email_norm not in mfa_codes:
             mfa_codes[email_norm] = {'code': str(code).strip(), 'expires_at': expires}
 
-    if not getattr(settings, 'EMAIL_HOST_PASSWORD', ''):
-        logger.error('EMAIL_HOST_PASSWORD non configuré — redémarrez runserver après édition du .env')
+    if not email_is_configured():
+        logger.error('Email non configuré (BREVO_API_KEY ou EMAIL_HOST_PASSWORD requis)')
         if settings.DEBUG:
             _persist()
-            logger.warning('DEBUG MFA (sans SMTP) pour %s : %s', email, code)
+            logger.warning('DEBUG MFA (sans email) pour %s : %s', email, code)
             print(f'[SGHI MFA] {email} → code: {code}')
             return True
         return False
@@ -79,7 +81,6 @@ def envoyer_code_mfa(email, code):
     site_name = getattr(settings, 'SITE_NAME', 'SGHI Medical ERP')
     try:
         from django.template.loader import render_to_string
-        from django.utils.html import strip_tags
         from sghi.document_branding import email_branding_context
 
         subject = f'Vérification de connexion — {site_name}'
@@ -100,16 +101,15 @@ def envoyer_code_mfa(email, code):
             f'Valable 5 minutes.\n\n'
             f'Si vous n\'êtes pas à l\'origine de cette demande, ignorez cet email.'
         )
-        send_mail(
-            subject,
-            plain_message,
-            settings.DEFAULT_FROM_EMAIL,
-            [email],
-            fail_silently=False,
+        if send_transactional_email(
+            to_email=email,
+            subject=subject,
+            plain_message=plain_message,
             html_message=html_message,
-        )
-        _persist()
-        return True
+        ):
+            _persist()
+            return True
+        raise RuntimeError('Envoi email MFA échoué (Brevo/SMTP)')
     except Exception as e:
         logger.exception('Erreur envoi email MFA vers %s: %s', email, e)
         if settings.DEBUG:
