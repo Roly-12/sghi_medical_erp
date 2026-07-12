@@ -37,11 +37,19 @@ def decode_token(token: str) -> dict:
 
 def rotate_refresh_token(refresh_token: str) -> tuple[str, str] | None:
     """Valide un refresh token et retourne (access, refresh) renouvelés."""
+    from django.contrib.auth.models import User
+
+    from sghi.api_auth import get_user_role
+
     try:
         payload = decode_token(refresh_token)
         if payload.get('type') != 'refresh':
             return None
         user_id = payload['user_id']
-        return create_access_token(user_id), create_refresh_token(user_id)
+        user = User.objects.filter(id=user_id).first()
+        if not user:
+            return None
+        role = get_user_role(user) or ''
+        return create_access_token(user_id, role), create_refresh_token(user_id)
     except jwt.PyJWTError:
         return None

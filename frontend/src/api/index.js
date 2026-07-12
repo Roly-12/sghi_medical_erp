@@ -38,6 +38,54 @@ export function resolveMediaUrl(url) {
 }
 
 let csrfToken = null
+let refreshInFlight = null
+
+function isAuthExemptPath(path) {
+  return /\/(login|refresh-token|csrf|send-mfa|verify-mfa|auth\/)/.test(path)
+}
+
+/** Renouvelle le JWT access via refresh_token (partagé entre requêtes concurrentes). */
+export async function refreshAccessToken() {
+  const stored = localStorage.getItem('refresh_token')
+  if (!stored) return null
+  if (refreshInFlight) return refreshInFlight
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${getApiPrefix()}/refresh-token`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: stored }),
+      })
+      const text = await res.text()
+      let data
+      try {
+        data = JSON.parse(text)
+      } catch {
+        data = null
+      }
+      if (!res.ok || !data?.success || !data.access_token) return null
+      localStorage.setItem('access_token', data.access_token)
+      if (data.refresh_token) localStorage.setItem('refresh_token', data.refresh_token)
+      return data.access_token
+    } catch {
+      return null
+    } finally {
+      refreshInFlight = null
+    }
+  })()
+  return refreshInFlight
+}
+
+async function forceReLogin() {
+  const { clearAuthSession } = await import('../utils/auth')
+  clearAuthSession()
+  if (typeof window === 'undefined') return
+  const path = window.location.pathname
+  if (path.startsWith('/login') || path.startsWith('/verify-mfa')) return
+  const staffHint = /\/(dashboard|medecin|secretariat|pharmacie|laboratoire|comptabilite|infirmerie|admin|audit|reports|settings)/.test(path)
+  window.location.assign(staffHint ? '/login-staff?session=expired' : '/login?session=expired')
+}
 
 export const initCsrf = async () => {
   try {
@@ -97,7 +145,7 @@ function sanitizeHttpError(data, rawText, status) {
   return { error: short || fallback, _httpStatus: status }
 }
 
-const request = async (path, options = {}) => {
+const request = async (path, options = {}, retried = false) => {
   let url = path
   if (!path.startsWith('/api') && !path.startsWith('http')) {
     url = `${getApiPrefix()}${path.startsWith('/') ? path : '/' + path}`
@@ -134,6 +182,18 @@ const request = async (path, options = {}) => {
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401
+      && !retried
+      && token
+      && !isAuthExemptPath(path)
+    ) {
+      const newToken = await refreshAccessToken()
+      if (newToken) {
+        return request(path, options, true)
+      }
+      await forceReLogin()
+    }
     throw sanitizeHttpError(
       typeof data === 'object' ? data : null,
       text,

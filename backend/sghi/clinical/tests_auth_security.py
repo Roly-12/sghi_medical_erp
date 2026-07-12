@@ -86,6 +86,29 @@ def test_mfa_wrong_code_message(client):
 
 
 @pytest.mark.django_db
+def test_refresh_token_rotates_access(client):
+    from django.contrib.auth.models import User
+    from clinical.models import Role
+    from sghi.jwt_auth import create_refresh_token
+
+    user = User.objects.create_user('refresh@test.com', 'refresh@test.com', 'pass12345')
+    Role.objects.create(user=user, role='ADMIN')
+    refresh = create_refresh_token(user.id)
+
+    r = client.post(
+        '/api/v1/refresh-token',
+        data={'refresh_token': refresh},
+        content_type='application/json',
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body['success'] is True
+    assert body['access_token']
+    assert body['refresh_token']
+    assert body['refresh_token'] != refresh
+
+
+@pytest.mark.django_db
 def test_public_medecins_no_auth(client):
     """Annuaire public — même accès web/mobile sans connexion."""
     response = client.get('/api/v1/public/medecins')

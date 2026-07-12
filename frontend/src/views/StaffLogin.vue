@@ -14,6 +14,9 @@
       <div v-if="loggedOut" class="mb-4 px-4 py-3 rounded-xl bg-green-50 text-green-800 text-sm border border-green-100">
         Vous êtes déconnecté.
       </div>
+      <div v-if="sessionExpired" class="mb-4 px-4 py-3 rounded-xl bg-amber-50 text-amber-900 text-sm border border-amber-100">
+        Session expirée. Veuillez vous reconnecter.
+      </div>
 
       <div v-if="error" class="mb-4 px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm border border-red-100">
         {{ error }}
@@ -86,6 +89,7 @@ const forgotMsg = ref('')
 const credentialsPopup = ref(null)
 
 const loggedOut = computed(() => route.query.logout === '1')
+const sessionExpired = computed(() => route.query.session === 'expired')
 
 const finishLogin = async (response) => {
   if (response?.mfa_required) {
@@ -95,6 +99,7 @@ const finishLogin = async (response) => {
   }
   localStorage.setItem('isAuthenticated', 'true')
   if (response.access_token) localStorage.setItem('access_token', response.access_token)
+  if (response.refresh_token) localStorage.setItem('refresh_token', response.refresh_token)
   if (response.user) persistUser(response.user)
   if (response.credentials_popup) {
     credentialsPopup.value = response.credentials_popup
