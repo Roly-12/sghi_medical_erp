@@ -383,10 +383,7 @@ def login_view(request, payload: LoginSchema):
         if not envoyer_code_mfa(email, code):
             return 500, {
                 "success": False,
-                "error": (
-                    "Impossible d'envoyer le code MFA. "
-                    "Sur Render Free : ajoutez BREVO_API_KEY et BREVO_SENDER_EMAIL (expéditeur vérifié sur brevo.com)."
-                ),
+                "error": "Impossible d'envoyer le code MFA par email",
             }
         return {
             "success": True,
@@ -413,10 +410,7 @@ def login_view(request, payload: LoginSchema):
     if not envoyer_code_mfa(email, code):
         return 500, {
             "success": False,
-            "error": (
-                "Impossible d'envoyer le code MFA. "
-                "Sur Render Free : ajoutez BREVO_API_KEY et BREVO_SENDER_EMAIL (expéditeur vérifié sur brevo.com)."
-            ),
+            "error": "Impossible d'envoyer le code MFA par email",
         }
 
     return {
