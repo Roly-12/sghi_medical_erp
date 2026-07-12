@@ -43,6 +43,12 @@ def _send_via_brevo(*, to_email: str, subject: str, plain_message: str, html_mes
     api_key = os.getenv("BREVO_API_KEY", "").strip()
     if not api_key:
         return False
+    if api_key.startswith("xsmtpsib-"):
+        logger.error(
+            "BREVO_API_KEY est une clé SMTP (xsmtpsib-). "
+            "Créez une clé API (xkeysib-) dans Brevo → Settings → API Keys & MCP."
+        )
+        return False
 
     payload = {
         "sender": {"email": _sender_email(), "name": getattr(settings, "SITE_NAME", "SGHI Medical ERP")},
