@@ -1,4 +1,7 @@
 """Première installation via l'interface web (base vide, aucun compte)."""
+import os
+
+from django.core.management import call_command
 from ninja import Router, Schema
 from ninja.errors import HttpError
 
@@ -43,3 +46,14 @@ def setup_bootstrap(request, payload: BootstrapSetupSchema):
     from sghi.api import _complete_login_response
 
     return _complete_login_response(request, user)
+
+
+@router.post("/setup/reset")
+def setup_reset(request):
+    """Reset prod : nécessite SETUP_RESET_SECRET dans l'en-tête X-Setup-Reset-Secret."""
+    expected = (os.getenv("SETUP_RESET_SECRET") or "").strip()
+    provided = (request.headers.get("X-Setup-Reset-Secret") or "").strip()
+    if not expected or provided != expected:
+        raise HttpError(403, "Reset non autorisé.")
+    call_command("flush", "--no-input")
+    return {"success": True, "needs_setup": True, "message": "Base vidée — /installation"}

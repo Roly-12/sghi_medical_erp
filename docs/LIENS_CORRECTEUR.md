@@ -1,0 +1,59 @@
+# Liens correcteur — SGHI Medical ERP
+
+> Dernière mise à jour : juillet 2026
+
+## Accès web (production)
+
+| Composant | URL | Rôle |
+|-----------|-----|------|
+| **Frontend Vue (staff + patient)** | https://sghi-medical-erp.vercel.app | Interface principale |
+| **Première installation** | https://sghi-medical-erp.vercel.app/installation | Création du super admin (base vide uniquement) |
+| **Connexion staff** | https://sghi-medical-erp.vercel.app/login-staff | Personnel hospitalier (MFA email) |
+| **Connexion patient** | https://sghi-medical-erp.vercel.app/login | Portail patient |
+| **API backend** | https://sghi-medical-erp.onrender.com/api/v1/health | Santé API |
+| **Mobile web (Flutter)** | https://precious-sundae-2e2f07.netlify.app | App mobile navigateur |
+
+## Application Android (APK)
+
+| Fichier | Lien |
+|---------|------|
+| **APK release** | https://github.com/Roly-12/sghi_medical_erp/raw/main/releases/sghi-mobile.apk |
+
+> Télécharger l’APK → autoriser « sources inconnues » → installer → se connecter (MFA si staff).
+
+## Premier démarrage (correcteur)
+
+1. Ouvrir **https://sghi-medical-erp.vercel.app** → redirection automatique vers `/installation` si aucun compte.
+2. Créer le **super administrateur** (email + mot de passe ≥ 8 caractères).
+3. Se connecter via **/login-staff** — code MFA reçu par email (SMTP configuré sur Render).
+
+## Variables Render (CORS)
+
+```
+FRONTEND_URL=https://sghi-medical-erp.vercel.app
+MOBILE_URL=https://precious-sundae-2e2f07.netlify.app
+PUBLIC_BASE_URL=https://sghi-medical-erp.onrender.com
+CORS_ALLOWED_ORIGINS=https://sghi-medical-erp.vercel.app,https://precious-sundae-2e2f07.netlify.app
+CSRF_TRUSTED_ORIGINS=https://sghi-medical-erp.vercel.app,https://precious-sundae-2e2f07.netlify.app,https://sghi-medical-erp.onrender.com
+```
+
+## Reset base prod (administration)
+
+**Render Dashboard → Shell :**
+
+```bash
+cd /app/backend/sghi && python manage.py reset_for_installation --confirm
+```
+
+Ou via API (après avoir défini `SETUP_RESET_SECRET` sur Render) :
+
+```bash
+curl -X POST https://sghi-medical-erp.onrender.com/api/v1/setup/reset \
+  -H "X-Setup-Reset-Secret: VOTRE_SECRET"
+```
+
+Puis supprimer `SETUP_RESET_SECRET` de Render.
+
+## Dépôt source
+
+https://github.com/Roly-12/sghi_medical_erp

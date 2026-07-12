@@ -20,7 +20,7 @@ class ApiConfig {
       return _normalize('http://127.0.0.1:8000/api/v1');
     }
     if (kReleaseMode) {
-      return _normalize('https://api.sghi-medical.com/api/v1');
+      return _normalize('https://sghi-medical-erp.onrender.com/api/v1');
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
