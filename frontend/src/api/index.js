@@ -70,9 +70,10 @@ const request = async (path, options = {}) => {
     url = `${API_PREFIX}${path.startsWith('/') ? path : '/' + path}`
   }
 
+  const { headers: optionHeaders = {}, ...restOptions } = options
   const token = localStorage.getItem('access_token')
-  const isFormData = options.body instanceof FormData
-  const headers = { ...options.headers }
+  const isFormData = restOptions.body instanceof FormData
+  const headers = { ...optionHeaders }
 
   if (!isFormData) {
     headers['Content-Type'] = headers['Content-Type'] || 'application/json'
@@ -81,14 +82,14 @@ const request = async (path, options = {}) => {
     headers['Authorization'] = `Bearer ${token}`
   }
   const csrf = csrfToken || getCsrfFromCookie()
-  if (csrf && options.method && options.method !== 'GET') {
+  if (csrf && restOptions.method && restOptions.method !== 'GET') {
     headers['X-CSRFToken'] = csrf
   }
 
   const response = await fetch(url, {
     credentials: 'include',
+    ...restOptions,
     headers,
-    ...options,
   })
 
   const text = await response.text()
@@ -535,15 +536,8 @@ export const resetStatistiquesMensuelles = (userId) => request(`/statistiques/${
 // ========== PROFIL ==========
 export const updateProfile = (data) => request('/profile', { method: 'PUT', body: JSON.stringify(data) })
 
-// CORRIGÉ - uploadPhoto avec FormData
-export const uploadPhoto = (formData) => {
-  // formData est déjà un FormData
-  return request('/profile/photo', { 
-    method: 'POST', 
-    body: formData,
-    headers: {} // Ne pas définir Content-Type, le navigateur le fait pour FormData
-  })
-}
+export const uploadPhoto = (formData) =>
+  request('/profile/photo', { method: 'POST', body: formData })
 
 // Compte mobile money du patient (utilisé pour les paiements simulés en ligne)
 export const getMobileMoneyAccount = () => request('/patient/mobile-money-account')
