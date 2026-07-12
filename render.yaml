@@ -57,3 +57,6 @@ services:
         sync: false
       - key: EMAIL_HOST_PASSWORD
         sync: false
+      # Mettre à "1" une fois pour vider la base (page /installation), puis retirer.
+      - key: RESET_DATABASE_ON_START
+        value: "1"

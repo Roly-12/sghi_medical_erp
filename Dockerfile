@@ -28,4 +28,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health').read()" || exit 1
 
-CMD ["sh", "-c", "cd /app/backend/sghi && python manage.py collectstatic --noinput && python manage.py migrate --noinput && gunicorn --bind 0.0.0.0:8000 --workers 2 --timeout 120 sghi.wsgi"]
+CMD ["sh", "-c", "cd /app/backend/sghi && if [ \"$RESET_DATABASE_ON_START\" = \"1\" ]; then python manage.py reset_for_installation --confirm; fi && python manage.py collectstatic --noinput && python manage.py migrate --noinput && gunicorn --bind 0.0.0.0:8000 --workers 2 --timeout 120 sghi.wsgi"]
