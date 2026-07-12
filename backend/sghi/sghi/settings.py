@@ -1,4 +1,6 @@
 from pathlib import Path
+import base64
+import hashlib
 import os
 
 from cryptography.fernet import Fernet
@@ -171,9 +173,19 @@ CORS_ALLOW_CREDENTIALS = True
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
+def _normalize_fernet_key(value: str) -> str:
+    """Accepte une clé Fernet native ou dérive une clé valide depuis un secret arbitraire."""
+    try:
+        Fernet(value.encode())
+        return value
+    except ValueError:
+        derived = base64.urlsafe_b64encode(hashlib.sha256(value.encode()).digest()).decode()
+        return derived
+
+
 _fernet_env = os.getenv('FERNET_KEY', '')
 if _fernet_env:
-    FERNET_KEY = _fernet_env
+    FERNET_KEY = _normalize_fernet_key(_fernet_env)
 else:
     _key_file = BASE_DIR / '.fernet_key'
     if _key_file.exists():
