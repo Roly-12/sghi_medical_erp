@@ -11,16 +11,24 @@ import { getEventStreamUrl } from '../api'
  *   onNotification: (data) => { console.log('Notification:', data) }
  * })
  */
-export function useEventStream({ onMessage, onNotification, onRdv } = {}) {
+export function useEventStream({ onMessage, onNotification, onRdv, connectDelayMs } = {}) {
   let eventSource = null
   let retryTimer = null
+  let connectTimer = null
   let retryDelayMs = 5000
   const maxRetryDelayMs = 60000
+  const initialDelay = connectDelayMs ?? (
+    typeof window !== 'undefined' && /\.vercel\.app$/i.test(window.location.hostname) ? 12000 : 0
+  )
 
   const clearRetry = () => {
     if (retryTimer) {
       clearTimeout(retryTimer)
       retryTimer = null
+    }
+    if (connectTimer) {
+      clearTimeout(connectTimer)
+      connectTimer = null
     }
   }
 
@@ -117,9 +125,13 @@ export function useEventStream({ onMessage, onNotification, onRdv } = {}) {
     }
   }
 
-  // Connecter au montage du composant
+  // Connecter au montage (SSE retardé sur Vercel pour laisser Render démarrer)
   onMounted(() => {
-    connect()
+    if (initialDelay > 0) {
+      connectTimer = setTimeout(connect, initialDelay)
+    } else {
+      connect()
+    }
   })
 
   // Déconnecter au démontage

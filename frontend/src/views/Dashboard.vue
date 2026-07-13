@@ -128,7 +128,7 @@ export default {
       try {
         const [dash, patients] = await Promise.all([
           getDashboardStats(),
-          getPatients(),
+          getPatients(1, 10),
         ])
         stats.value = {
           patients: dash.total_patients ?? 0,

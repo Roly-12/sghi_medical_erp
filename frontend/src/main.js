@@ -3,10 +3,13 @@ import { loadTheme } from './utils/theme'
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
-import { initCsrf } from './api'
+import { warmupApi, initCsrf } from './api'
 
 loadTheme()
 
-initCsrf().then(() => {
-  createApp(App).use(router).mount('#app')
-})
+warmupApi()
+  .then(() => initCsrf())
+  .catch(() => {})
+  .finally(() => {
+    createApp(App).use(router).mount('#app')
+  })

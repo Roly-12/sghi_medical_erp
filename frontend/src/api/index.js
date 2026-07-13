@@ -1,12 +1,10 @@
-/** Sur Vercel, toujours le proxy same-origin `/api/*` (évite CORS vers Render). */
-function useVercelProxy() {
-  if (typeof window === 'undefined') return false
-  return /\.vercel\.app$/i.test(window.location.hostname)
-}
+const PROD_RENDER_API = 'https://sghi-medical-erp.onrender.com'
 
-/** Racine API effective au moment de l'appel (pas seulement au build Vite). */
+/** En prod Vercel, appeler Render directement (CORS configuré côté Django). */
 export function getApiRoot() {
-  if (useVercelProxy()) return ''
+  if (typeof window !== 'undefined' && /\.vercel\.app$/i.test(window.location.hostname)) {
+    return PROD_RENDER_API
+  }
   return (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 }
 
@@ -39,6 +37,35 @@ export function resolveMediaUrl(url) {
 
 let csrfToken = null
 let refreshInFlight = null
+let apiWarmedUp = false
+let warmupPromise = null
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** Réveille Render (plan gratuit) avant la rafale de requêtes au chargement. */
+export async function warmupApi() {
+  if (apiWarmedUp) return true
+  if (warmupPromise) return warmupPromise
+  warmupPromise = (async () => {
+    const maxAttempts = 8
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const res = await fetch(`${getApiPrefix()}/health`, { credentials: 'include' })
+        if (res.ok) {
+          apiWarmedUp = true
+          return true
+        }
+      } catch {
+        /* Render en cold start */
+      }
+      await sleep(Math.min(2000 * (2 ** attempt), 15000))
+    }
+    return false
+  })()
+  return warmupPromise
+}
 
 function isAuthExemptPath(path) {
   return /\/(login|refresh-token|csrf|send-mfa|verify-mfa|auth\/)/.test(path)
@@ -89,11 +116,10 @@ async function forceReLogin() {
 
 export const initCsrf = async () => {
   try {
-    const res = await fetch(`${getApiPrefix()}/csrf`, { credentials: 'include' })
-    const data = await res.json()
+    const data = await request('/csrf')
     csrfToken = data.csrfToken
-  } catch (e) {
-    console.warn('CSRF init failed', e)
+  } catch {
+    /* CSRF optionnel pour JWT Bearer */
   }
 }
 
@@ -147,8 +173,23 @@ function sanitizeHttpError(data, rawText, status) {
 
 const TRANSIENT_HTTP = new Set([502, 503, 504])
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+let activeRequests = 0
+const MAX_CONCURRENT = 3
+const waitQueue = []
+
+async function acquireSlot() {
+  if (activeRequests < MAX_CONCURRENT) {
+    activeRequests += 1
+    return
+  }
+  await new Promise((resolve) => waitQueue.push(resolve))
+  activeRequests += 1
+}
+
+function releaseSlot() {
+  activeRequests -= 1
+  const next = waitQueue.shift()
+  if (next) next()
 }
 
 const request = async (path, options = {}, retries = { transient: 0, auth: false }) => {
@@ -173,11 +214,26 @@ const request = async (path, options = {}, retries = { transient: 0, auth: false
     headers['X-CSRFToken'] = csrf
   }
 
-  const response = await fetch(url, {
-    credentials: 'include',
-    ...restOptions,
-    headers,
-  })
+  let response
+  await acquireSlot()
+  try {
+    try {
+      response = await fetch(url, {
+        credentials: 'include',
+        ...restOptions,
+        headers,
+      })
+    } catch {
+      if (retries.transient < 5) {
+        retries.transient += 1
+        await sleep(Math.min(2000 * (2 ** (retries.transient - 1)), 16000))
+        return request(path, options, retries)
+      }
+      throw sanitizeHttpError(null, 'Erreur réseau', 503)
+    }
+  } finally {
+    releaseSlot()
+  }
 
   const text = await response.text()
   let data
@@ -188,9 +244,9 @@ const request = async (path, options = {}, retries = { transient: 0, auth: false
   }
 
   if (!response.ok) {
-    if (TRANSIENT_HTTP.has(response.status) && retries.transient < 2) {
+    if (TRANSIENT_HTTP.has(response.status) && retries.transient < 5) {
       retries.transient += 1
-      await sleep(1500 * retries.transient)
+      await sleep(Math.min(2000 * (2 ** (retries.transient - 1)), 16000))
       return request(path, options, retries)
     }
     if (
