@@ -1,18 +1,13 @@
-/** URL API Render en prod (CORS *.vercel.app déjà configuré côté backend). */
-const RENDER_API_ROOT = 'https://sghi-medical-erp.onrender.com'
-
-/** Sur Vercel, appels directs à Render (évite 502 du proxy rewrite, surtout SSE). */
-function useDirectRenderApi() {
+/** Sur Vercel, toujours le proxy same-origin `/api/*` (évite CORS vers Render). */
+function useVercelProxy() {
   if (typeof window === 'undefined') return false
   return /\.vercel\.app$/i.test(window.location.hostname)
 }
 
 /** Racine API effective au moment de l'appel (pas seulement au build Vite). */
 export function getApiRoot() {
-  const fromEnv = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
-  if (fromEnv) return fromEnv
-  if (useDirectRenderApi()) return RENDER_API_ROOT
-  return ''
+  if (useVercelProxy()) return ''
+  return (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 }
 
 export function getApiPrefix() {
@@ -28,10 +23,9 @@ function absoluteApiPrefix() {
   return prefix.startsWith('http') ? prefix : `${window.location.origin}${prefix}`
 }
 
-/** URL SSE — connexion longue : toujours vers Render (jamais le proxy Vercel). */
+/** URL SSE — same-origin sur Vercel (proxy), direct ailleurs. */
 export function getEventStreamUrl(token) {
-  const root = getApiRoot() || RENDER_API_ROOT
-  return `${root.replace(/\/$/, '')}/api/v1/events/stream?token=${encodeURIComponent(token)}`
+  return `${absoluteApiPrefix().replace(/\/$/, '')}/events/stream?token=${encodeURIComponent(token)}`
 }
 
 /** URL absolue pour /media/... renvoyé par l'API */

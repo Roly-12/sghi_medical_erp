@@ -118,11 +118,16 @@ def _staff_notifications_for(user):
 def sse_stream(request):
     user = _authenticate_sse(request)
     if not user:
-        return StreamingHttpResponse(
+        resp = StreamingHttpResponse(
             _format_sse('error', {'message': 'Authentification requise'}),
             content_type='text/event-stream',
             status=401,
         )
+        origin = request.META.get('HTTP_ORIGIN', '')
+        if origin:
+            resp['Access-Control-Allow-Origin'] = origin
+            resp['Vary'] = 'Origin'
+        return resp
 
     def event_generator():
         last_message_id = 0
@@ -184,4 +189,8 @@ def sse_stream(request):
     response = StreamingHttpResponse(event_generator(), content_type='text/event-stream')
     response['Cache-Control'] = 'no-cache'
     response['X-Accel-Buffering'] = 'no'  # désactive le buffering nginx pour un vrai streaming
+    origin = request.META.get('HTTP_ORIGIN', '')
+    if origin:
+        response['Access-Control-Allow-Origin'] = origin
+        response['Vary'] = 'Origin'
     return response

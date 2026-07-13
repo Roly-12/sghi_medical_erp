@@ -14,8 +14,8 @@ import { getEventStreamUrl } from '../api'
 export function useEventStream({ onMessage, onNotification, onRdv } = {}) {
   let eventSource = null
   let retryTimer = null
-  let retryDelayMs = 3000
-  const maxRetryDelayMs = 30000
+  let retryDelayMs = 5000
+  const maxRetryDelayMs = 60000
 
   const clearRetry = () => {
     if (retryTimer) {
@@ -39,6 +39,11 @@ export function useEventStream({ onMessage, onNotification, onRdv } = {}) {
       if (!isAuthenticated || !token) {
         disconnect()
         return
+      }
+
+      if (eventSource) {
+        eventSource.close()
+        eventSource = null
       }
 
       eventSource = new EventSource(getEventStreamUrl(token))
