@@ -33,13 +33,21 @@ class _InstallationScreenState extends State<InstallationScreen> {
   }
 
   Future<void> _guard() async {
-    final needs = await SetupGateService.fetchNeedsSetup();
-    if (!mounted) return;
-    if (!needs) {
-      Navigator.pushReplacementNamed(context, AppRoutes.loginStaff);
-      return;
+    try {
+      final needs = await SetupGateService.fetchNeedsSetup(force: true);
+      if (!mounted) return;
+      if (!needs) {
+        Navigator.pushReplacementNamed(context, AppRoutes.loginStaff);
+        return;
+      }
+      setState(() => _checking = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _error = 'Serveur indisponible. Réessayez dans un instant.';
+      });
     }
-    setState(() => _checking = false);
   }
 
   Future<void> _submit() async {
@@ -115,7 +123,22 @@ class _InstallationScreenState extends State<InstallationScreen> {
                       if (_error != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center),
+                          child: Column(
+                            children: [
+                              Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center),
+                              if (_error!.contains('indisponible'))
+                                TextButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      _checking = true;
+                                      _error = null;
+                                    });
+                                    _guard();
+                                  },
+                                  child: const Text('Réessayer'),
+                                ),
+                            ],
+                          ),
                         ),
                       TextField(controller: _prenom, decoration: const InputDecoration(labelText: 'Prénom', border: OutlineInputBorder())),
                       const SizedBox(height: 10),

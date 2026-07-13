@@ -74,8 +74,12 @@ class ApiService {
     if (kDebugMode) debugPrint('[SGHI] API connectée');
   }
 
-  Future<void> _resolveWorkingBase() async {
-    if (_resolvedBase != null || _resolutionAttempted) return;
+  Future<void> _resolveWorkingBase({bool force = false}) async {
+    if (!force && (_resolvedBase != null || _resolutionAttempted)) return;
+    if (force) {
+      _resolutionAttempted = false;
+      _resolvedBase = null;
+    }
     _resolutionAttempted = true;
     for (final root in _baseUrlCandidates) {
       if (await probeHealth(root)) {
@@ -84,6 +88,7 @@ class ApiService {
       }
     }
     _dio.options.baseUrl = baseUrl;
+    throw StateError('API injoignable');
   }
 
   /// Efface une ancienne URL API mémorisée (config dev retirée de l'UI).
@@ -297,14 +302,10 @@ class ApiService {
   }
 
   Future<bool> getNeedsSetup() async {
-    await _resolveWorkingBase();
-    try {
-      final response = await _dio.get('/setup/status');
-      final map = _asMap(response.data);
-      return map['needs_setup'] == true;
-    } catch (_) {
-      return false;
-    }
+    await _resolveWorkingBase(force: true);
+    final response = await _dio.get('/setup/status');
+    final map = _asMap(response.data);
+    return map['needs_setup'] == true;
   }
 
   Future<Map<String, dynamic>> bootstrapSetup({

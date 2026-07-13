@@ -8,6 +8,7 @@ import '../utils/app_auth.dart';
 import '../services/site_settings_service.dart';
 import '../widgets/site_logo.dart';
 import '../widgets/password_field.dart';
+import '../widgets/setup_gate_listener.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.redirectRoute});
@@ -18,7 +19,7 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with SetupGateRedirect {
   @override
   void initState() {
     super.initState();

@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../services/site_settings_service.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/branding_header.dart';
+import '../widgets/setup_gate_listener.dart';
 
 /// Équivalent `HomeLanding.vue`.
 class HomeLandingScreen extends StatefulWidget {
@@ -13,7 +14,7 @@ class HomeLandingScreen extends StatefulWidget {
   State<HomeLandingScreen> createState() => _HomeLandingScreenState();
 }
 
-class _HomeLandingScreenState extends State<HomeLandingScreen> {
+class _HomeLandingScreenState extends State<HomeLandingScreen> with SetupGateRedirect {
   final _api = ApiService();
   String _siteName = 'SGHI Medical';
   List<Map<String, dynamic>> _doctors = [];

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../config/app_routes.dart';
 import '../config/route_roles.dart';
 import '../services/auth_service.dart';
+import '../services/setup_gate_service.dart';
 import '../utils/app_auth.dart';
 import '../screens/login_screen.dart';
 
@@ -28,6 +29,21 @@ class _RouteGuardState extends State<RouteGuard> {
 
   Future<void> _check() async {
     final route = widget.route;
+
+    if (route != AppRoutes.installation && route != AppRoutes.bootstrap) {
+      try {
+        final needsSetup = await SetupGateService.fetchNeedsSetup();
+        if (needsSetup) {
+          setState(() {
+            _allowed = false;
+            _redirectRoute = AppRoutes.installation;
+          });
+          return;
+        }
+      } catch (_) {
+        /* Laisse passer — bootstrap ou écran courant gère l'erreur réseau */
+      }
+    }
 
     if (AppRoutes.isGuestPath(route)) {
       final authedGuest = await AuthService.isAuthenticated();

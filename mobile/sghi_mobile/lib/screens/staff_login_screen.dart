@@ -5,6 +5,7 @@ import '../services/auth_service.dart';
 import '../utils/app_auth.dart';
 import '../widgets/site_logo.dart';
 import '../widgets/password_field.dart';
+import '../widgets/setup_gate_listener.dart';
 
 /// Connexion personnel CHU — MFA par email (comme le frontend web).
 class StaffLoginScreen extends StatefulWidget {
@@ -14,7 +15,7 @@ class StaffLoginScreen extends StatefulWidget {
   State<StaffLoginScreen> createState() => _StaffLoginScreenState();
 }
 
-class _StaffLoginScreenState extends State<StaffLoginScreen> {
+class _StaffLoginScreenState extends State<StaffLoginScreen> with SetupGateRedirect {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _api = ApiService();
