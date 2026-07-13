@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted } from 'vue'
-import { getEventStreamUrl, refreshAccessToken } from '../api'
+import { getEventStreamUrl } from '../api'
 
 /**
  * Composable pour gérer l'EventStream (Server-Sent Events) avec le backend
@@ -96,7 +96,7 @@ export function useEventStream({ onMessage, onNotification, onRdv } = {}) {
           return
         }
         disconnect()
-        refreshAccessToken().finally(() => scheduleReconnect())
+        scheduleReconnect()
       }
     } catch (error) {
       console.error('Failed to connect to EventStream:', error)

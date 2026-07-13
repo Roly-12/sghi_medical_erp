@@ -1,13 +1,18 @@
-/** Sur Vercel, les requêtes passent par le proxy `/api/*` (same-origin, pas de CORS). */
-function useVercelProxy() {
+/** URL API Render en prod (CORS *.vercel.app déjà configuré côté backend). */
+const RENDER_API_ROOT = 'https://sghi-medical-erp.onrender.com'
+
+/** Sur Vercel, appels directs à Render (évite 502 du proxy rewrite, surtout SSE). */
+function useDirectRenderApi() {
   if (typeof window === 'undefined') return false
   return /\.vercel\.app$/i.test(window.location.hostname)
 }
 
 /** Racine API effective au moment de l'appel (pas seulement au build Vite). */
 export function getApiRoot() {
-  if (useVercelProxy()) return ''
-  return (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+  const fromEnv = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+  if (fromEnv) return fromEnv
+  if (useDirectRenderApi()) return RENDER_API_ROOT
+  return ''
 }
 
 export function getApiPrefix() {
@@ -23,9 +28,10 @@ function absoluteApiPrefix() {
   return prefix.startsWith('http') ? prefix : `${window.location.origin}${prefix}`
 }
 
-/** URL SSE — EventSource n'accepte pas Authorization ; token en query param. */
+/** URL SSE — connexion longue : toujours vers Render (jamais le proxy Vercel). */
 export function getEventStreamUrl(token) {
-  return `${absoluteApiPrefix().replace(/\/$/, '')}/events/stream?token=${encodeURIComponent(token)}`
+  const root = getApiRoot() || RENDER_API_ROOT
+  return `${root.replace(/\/$/, '')}/api/v1/events/stream?token=${encodeURIComponent(token)}`
 }
 
 /** URL absolue pour /media/... renvoyé par l'API */
@@ -145,7 +151,13 @@ function sanitizeHttpError(data, rawText, status) {
   return { error: short || fallback, _httpStatus: status }
 }
 
-const request = async (path, options = {}, retried = false) => {
+const TRANSIENT_HTTP = new Set([502, 503, 504])
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+const request = async (path, options = {}, retries = { transient: 0, auth: false }) => {
   let url = path
   if (!path.startsWith('/api') && !path.startsWith('http')) {
     url = `${getApiPrefix()}${path.startsWith('/') ? path : '/' + path}`
@@ -182,15 +194,21 @@ const request = async (path, options = {}, retried = false) => {
   }
 
   if (!response.ok) {
+    if (TRANSIENT_HTTP.has(response.status) && retries.transient < 2) {
+      retries.transient += 1
+      await sleep(1500 * retries.transient)
+      return request(path, options, retries)
+    }
     if (
       response.status === 401
-      && !retried
+      && !retries.auth
       && token
       && !isAuthExemptPath(path)
     ) {
+      retries.auth = true
       const newToken = await refreshAccessToken()
       if (newToken) {
-        return request(path, options, true)
+        return request(path, options, retries)
       }
       await forceReLogin()
     }
