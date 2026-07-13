@@ -1,9 +1,7 @@
-const PROD_RENDER_API = 'https://sghi-medical-erp.onrender.com'
-
-/** En prod Vercel, appeler Render directement (CORS configuré côté Django). */
+/** Sur Vercel, proxy same-origin `/api/*` → Render (évite CORS navigateur). */
 export function getApiRoot() {
   if (typeof window !== 'undefined' && /\.vercel\.app$/i.test(window.location.hostname)) {
-    return PROD_RENDER_API
+    return ''
   }
   return (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 }
