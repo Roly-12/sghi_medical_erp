@@ -20,7 +20,8 @@ COPY . /app
 RUN mkdir -p /app/backend/sghi/staticfiles /app/backend/sghi/logs /app/backend/sghi/media && \
     chown -R sghi:sghi /app
 
-ENV HOME=/app
+ENV HOME=/app \
+    RESET_DATABASE_ON_START=1
 
 USER sghi
 
