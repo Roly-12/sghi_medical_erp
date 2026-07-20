@@ -6,7 +6,7 @@
     </template>
     <PatientShell v-else-if="isPatientShell" />
     <template v-else>
-      <HeaderBar @toggle-sidebar="toggleSidebar" />
+      <HeaderBar :sidebar-open="sidebarOpen" @toggle-sidebar="toggleSidebar" />
       <SideBar v-model="sidebarOpen" variant="staff" />
       <main :class="['layout-app transition-all duration-300 min-h-screen sghi-app-shell', { 'lg:ml-72': sidebarOpen }]">
         <div class="sghi-page w-full max-w-7xl mx-auto px-3 py-3 sm:px-4 sm:py-4 md:px-6 md:py-6 lg:px-8 xl:px-10">
@@ -35,11 +35,8 @@ const sidebarOpen = ref(window.innerWidth >= 1024)
 const siteSettings = ref({ nom_site: 'SGHI Medical', logo_url: null })
 
 const handleResize = () => {
-  if (window.innerWidth >= 1024) {
-    sidebarOpen.value = true
-  } else {
-    sidebarOpen.value = false
-  }
+  // Desktop : menu toujours ouvert. Mobile : ne pas fermer au resize (barre d’adresse).
+  if (window.innerWidth >= 1024) sidebarOpen.value = true
 }
 
 provide('siteSettings', siteSettings)

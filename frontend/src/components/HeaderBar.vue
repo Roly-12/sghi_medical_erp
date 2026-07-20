@@ -1,9 +1,16 @@
 <template>
-  <header class="fixed top-0 left-0 right-0 z-40 h-16 sghi-header-bar">
+  <header class="fixed top-0 left-0 right-0 z-[57] h-16 sghi-header-bar">
     <div class="flex items-center justify-between gap-2 px-3 sm:px-4 md:px-6 h-full">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-        <button type="button" @click="toggleSidebar" class="lg:hidden shrink-0 p-2 rounded-lg hover:bg-sghi-sand text-sghi-ink" aria-label="Menu">
-          <span class="material-symbols-outlined">menu</span>
+        <button
+          type="button"
+          @click="toggleSidebar"
+          class="lg:hidden shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-sghi-teal-soft text-sghi-teal hover:bg-sghi-teal hover:text-white transition"
+          :aria-expanded="sidebarOpen"
+          aria-label="Ouvrir le menu"
+        >
+          <span class="material-symbols-outlined text-[22px]">{{ sidebarOpen ? 'close' : 'menu' }}</span>
+          <span class="text-sm font-semibold">Menu</span>
         </button>
         <SiteLogo size="sm" class="shrink-0 hidden sm:flex" />
         <div class="hidden sm:block min-w-0">
@@ -122,6 +129,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (interval) clearInterval(interval)
+})
+
+defineProps({
+  sidebarOpen: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['toggle-sidebar'])

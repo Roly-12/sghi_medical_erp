@@ -1,18 +1,13 @@
 <template>
   <div
-    v-if="isOpen && variant === 'patient'"
-    class="fixed inset-0 bg-sghi-ink/40 z-30 lg:hidden backdrop-blur-sm"
-    @click="closeSidebar"
-  />
-  <div
-    v-if="isOpen && variant === 'staff'"
-    class="fixed inset-0 bg-sghi-ink/40 z-30 lg:hidden backdrop-blur-sm"
+    v-if="isOpen"
+    class="fixed inset-0 bg-sghi-ink/40 z-[55] lg:hidden backdrop-blur-sm"
     @click="closeSidebar"
   />
 
   <aside
     :class="[
-      'fixed left-0 z-40 flex flex-col bg-sghi-white border-r border-sghi-border transition-transform duration-300 overflow-hidden max-w-[85vw]',
+      'fixed left-0 z-[56] lg:z-40 flex flex-col bg-sghi-white border-r border-sghi-border transition-transform duration-300 overflow-hidden max-w-[85vw] shadow-xl lg:shadow-none',
       variant === 'patient' ? 'top-0 h-screen w-72 sm:w-80' : 'top-16 h-[calc(100vh-4rem)] w-64 sm:w-72 lg:w-72',
       isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
     ]"
